@@ -2,11 +2,14 @@ package io.github.filipeantonio.wfa.flowtemplates.ui;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.eclipse.jface.viewers.StructuredSelection;
+import org.eclipse.jface.viewers.StructuredViewer;
+import org.eclipse.ui.IViewPart;
+import org.eclipse.ui.IWorkbenchPage;
+import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PlatformUI;
-import org.eclipse.ui.handlers.IHandlerService;
 
 import io.github.filipeantonio.wfa.flowtemplates.Activator;
 
@@ -14,23 +17,28 @@ import io.github.filipeantonio.wfa.flowtemplates.Activator;
  * Everything that depends on the Designer's internal classes, accessed ONLY by reflection.
  * Every method degrades gracefully: it returns null/false instead of throwing.
  *
- * The candidate getter names below are best guesses until the Phase 0 spike (items 2 and 3)
- * records the real ones from the diagnostics plug-in; update them here only.
+ * Names below come from the diagnostics plug-in on Designer 12.1 (Eclipse 4.39):
+ * Package Navigator view {@code com.webmethods.sdev.ui.navigator.PackageNavigator}; nodes
+ * {@code com.webmethods.sdev.ui.navigator.model.ISPackageNode} / {@code ISFolderNode} with
+ * {@code isPackageNode()}, {@code isFolderNode()}, {@code isService()}, {@code getPackageName()},
+ * {@code getFullNSName()}, {@code getServerName()}, {@code isLocalDevPackage()},
+ * {@code refreshNode()}, {@code getChildFolderByName(String)}, {@code getChildLeafByName(String)},
+ * {@code getPackageNode()}. Verify on 10.15 (spike items 2 and 3).
  */
 public final class DesignerBridge {
 
-    /** Getters that may return the IS package name, or a package object with getName(). */
-    static final String[] PACKAGE_GETTERS = {"getPackageName", "getPkgName", "getPackage", "getISPackage"};
-    /** Getters that may return the full namespace name of a node (folder "a.b" or service "a.b:c"). */
-    static final String[] NSNAME_GETTERS = {"getNSName", "getNsName", "getFullName", "getNodeName", "getNamespaceName"};
-    /** Getters that may return the server alias, or a server/connection object with getName()/getAlias(). */
-    static final String[] SERVER_GETTERS = {"getServerAlias", "getServerName", "getAlias", "getServer",
-            "getConnection", "getISConnection"};
-    static final String[] NAME_GETTERS = {"getName", "getAlias", "getDisplayName", "getLabel"};
-    static final String[] PARENT_GETTERS = {"getParent", "getParentNode", "getParentElement"};
+    public static final String NAVIGATOR_VIEW_ID = "com.webmethods.sdev.ui.navigator.PackageNavigator";
 
-    /** Command used to refresh the selected server/package in the Navigator. */
-    static final String[] REFRESH_COMMANDS = {"org.eclipse.ui.file.refresh"};
+    static final String[] PACKAGE_NAME = {"getPackageName"};
+    static final String[] FULL_NS_NAME = {"getFullNSName", "getFullnameForNode"};
+    static final String[] SERVER_NAME = {"getServerName"};
+    static final String[] IS_PACKAGE = {"isPackageNode"};
+    static final String[] IS_FOLDER = {"isFolderNode"};
+    static final String[] IS_SERVICE = {"isService"};
+    static final String[] IS_LOCAL_DEV = {"isLocalDevPackage"};
+    static final String[] PACKAGE_NODE = {"getPackageNode"};
+    static final String[] REFRESH = {"refreshNode"};
+    static final String[] VIEWER = {"getCommonViewer", "getTreeViewer", "getViewer"};
 
     private static final AtomicBoolean LOGGED = new AtomicBoolean();
 
@@ -40,144 +48,121 @@ public final class DesignerBridge {
     // ------------------------------------------------------------ selection
 
     /**
-     * Tries to resolve a Package Navigator node (remote IS mode) into a {@link SelectionContext}.
-     * Returns null when the element does not look like an IS package or folder.
+     * Resolves a Package Navigator node into a {@link SelectionContext}, or null if the element is
+     * not an IS package or folder.
      */
     public static SelectionContext resolveRemote(Object element) {
         try {
-            if (element == null || !looksLikeIsNode(element)) {
+            if (element == null || !isNavigatorNode(element)) {
                 return null;
             }
-            String kind = kindOf(element);
-            if ("service".equals(kind)) {
-                return null; // menu is only offered on packages and folders
+            if (Boolean.TRUE.equals(call(element, IS_SERVICE))) {
+                return null;
             }
-            String pkg = packageName(element);
+            boolean isPackage = Boolean.TRUE.equals(call(element, IS_PACKAGE));
+            boolean isFolder = Boolean.TRUE.equals(call(element, IS_FOLDER));
+            if (!isPackage && !isFolder) {
+                return null;
+            }
+            String pkg = string(element, PACKAGE_NAME);
             if (pkg == null || pkg.isEmpty()) {
                 return null;
             }
-            String folder = "";
-            if (!"package".equals(kind)) {
-                String ns = string(element, NSNAME_GETTERS);
-                if (ns == null || ns.isEmpty() || ns.equals(pkg)) {
-                    return null;
-                }
-                if (ns.indexOf(':') >= 0) {
-                    return null; // a service
-                }
-                folder = ns;
+            String folder = isFolder ? string(element, FULL_NS_NAME) : "";
+            if (isFolder && (folder == null || folder.isEmpty() || folder.indexOf(':') >= 0)) {
+                return null;
             }
-            String server = serverAlias(element);
-            logOnce(element, pkg, folder, server);
-            return new SelectionContext(server, pkg, folder, false, null);
+            String server = string(element, SERVER_NAME);
+            Object pkgNode = isPackage ? element : call(element, PACKAGE_NODE);
+            boolean localDev = Boolean.TRUE.equals(call(pkgNode, IS_LOCAL_DEV));
+            logOnce(element, pkg, folder, server, localDev);
+            return new SelectionContext(server, pkg, folder, localDev, null, element);
         } catch (Throwable t) {
             Activator.warn("Could not resolve the selected Designer node " + element.getClass().getName(), t);
             return null;
         }
     }
 
-    static boolean looksLikeIsNode(Object e) {
-        String cls = e.getClass().getName().toLowerCase(Locale.ROOT);
-        return (cls.startsWith("com.wm.") || cls.startsWith("com.softwareag.") || cls.startsWith("com.ibm."))
-                && (cls.contains("package") || cls.contains("folder") || cls.contains("interface") || cls.contains("node")
-                        || cls.contains("ns"));
+    /** Designer navigator nodes expose isPackageNode()/isFolderNode(); vendor package prefixes vary by version. */
+    static boolean isNavigatorNode(Object e) {
+        String cls = e.getClass().getName();
+        boolean vendor = cls.startsWith("com.webmethods.") || cls.startsWith("com.wm.") || cls.startsWith("com.softwareag.")
+                || cls.startsWith("com.ibm.");
+        return vendor && hasMethod(e, IS_PACKAGE[0]) && hasMethod(e, IS_FOLDER[0]);
     }
 
-    /** "package", "folder", "service" or "unknown", from the class name. */
-    static String kindOf(Object e) {
-        String simple = e.getClass().getSimpleName().toLowerCase(Locale.ROOT);
-        if (simple.contains("service") || simple.contains("flow")) {
-            return "service";
-        }
-        if (simple.contains("package") || simple.contains("pkg")) {
-            return "package";
-        }
-        if (simple.contains("folder") || simple.contains("interface")) {
-            return "folder";
-        }
-        return "unknown";
-    }
+    // ------------------------------------------------------- refresh / show
 
-    static String packageName(Object element) {
-        Object current = element;
-        for (int depth = 0; current != null && depth < 12; depth++) {
-            if ("package".equals(kindOf(current))) {
-                String n = string(current, NAME_GETTERS);
-                if (n != null && !n.isEmpty()) {
-                    return n;
-                }
-            }
-            Object p = call(current, PACKAGE_GETTERS);
-            if (p instanceof String && !((String) p).isEmpty()) {
-                return (String) p;
-            }
-            if (p != null && !(p instanceof String)) {
-                String n = string(p, NAME_GETTERS);
-                if (n != null && !n.isEmpty()) {
-                    return n;
-                }
-            }
-            current = call(current, PARENT_GETTERS);
+    /**
+     * Refreshes the node the user right-clicked (package or folder) so the new service shows up.
+     * Call on the UI thread. Returns false if it could not.
+     */
+    public static boolean refresh(Object node) {
+        if (node == null) {
+            return false;
         }
-        return null;
-    }
-
-    static String serverAlias(Object element) {
-        Object current = element;
-        for (int depth = 0; current != null && depth < 15; depth++) {
-            Object s = call(current, SERVER_GETTERS);
-            if (s instanceof String && !((String) s).isEmpty()) {
-                return (String) s;
-            }
-            if (s != null && !(s instanceof String)) {
-                String n = string(s, NAME_GETTERS);
-                if (n != null && !n.isEmpty()) {
-                    return n;
-                }
-            }
-            if (current.getClass().getSimpleName().toLowerCase(Locale.ROOT).contains("server")) {
-                String n = string(current, NAME_GETTERS);
-                if (n != null && !n.isEmpty()) {
-                    return n;
-                }
-            }
-            current = call(current, PARENT_GETTERS);
-        }
-        return "";
-    }
-
-    // ------------------------------------------------------- refresh / open
-
-    /** Asks the Designer to refresh the current selection. Returns false if it could not. */
-    public static boolean refreshNavigator() {
         try {
-            IHandlerService hs = PlatformUI.getWorkbench().getService(IHandlerService.class);
-            if (hs == null) {
-                return false;
-            }
-            for (String id : REFRESH_COMMANDS) {
-                try {
-                    hs.executeCommand(id, null);
-                    return true;
-                } catch (Exception e) {
-                    // not handled in this context: try next
-                }
-            }
+            Method m = node.getClass().getMethod(REFRESH[0]);
+            m.invoke(node);
+            return true;
         } catch (Throwable t) {
             Activator.warn("Navigator refresh failed", t);
+            return false;
         }
-        return false;
     }
 
     /**
-     * Opens a service in the Designer editor. Not available until the spike (item 3) identifies the
-     * Designer API/command; the caller shows a "open it from the Navigator" message instead.
+     * Selects the new service in the Package Navigator, starting from the refreshed node
+     * (package or folder) and descending through the remaining folders. Returns false if it
+     * could not (the user then finds it manually).
      */
-    public static boolean openService(String serverAlias, String serviceName) {
+    public static boolean reveal(Object startNode, String startFolder, String serviceName) {
+        try {
+            String folder = serviceName.substring(0, serviceName.indexOf(':'));
+            String leaf = serviceName.substring(serviceName.indexOf(':') + 1);
+            String rest = startFolder == null || startFolder.isEmpty() ? folder
+                    : folder.startsWith(startFolder + ".") ? folder.substring(startFolder.length() + 1)
+                    : folder.equals(startFolder) ? "" : null;
+            if (rest == null) {
+                return false;
+            }
+            Object node = startNode;
+            if (!rest.isEmpty()) {
+                for (String seg : rest.split("\\.")) {
+                    node = callWith(node, "getChildFolderByName", seg);
+                    if (node == null) {
+                        return false;
+                    }
+                }
+            }
+            Object svc = callWith(node, "getChildLeafByName", leaf);
+            if (svc == null) {
+                return false;
+            }
+            IWorkbenchWindow w = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
+            IWorkbenchPage page = w == null ? null : w.getActivePage();
+            IViewPart view = page == null ? null : page.findView(NAVIGATOR_VIEW_ID);
+            Object viewer = view == null ? null : call(view, VIEWER);
+            if (viewer instanceof StructuredViewer) {
+                ((StructuredViewer) viewer).setSelection(new StructuredSelection(svc), true);
+                return true;
+            }
+        } catch (Throwable t) {
+            Activator.warn("Could not select the new service in the Navigator", t);
+        }
         return false;
     }
 
     // ------------------------------------------------------------- helpers
+
+    static boolean hasMethod(Object target, String name) {
+        try {
+            target.getClass().getMethod(name);
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
 
     /** Calls the first existing public no-arg getter among {@code names}; null if none or on error. */
     static Object call(Object target, String[] names) {
@@ -190,6 +175,7 @@ public final class DesignerBridge {
                 if (Modifier.isStatic(m.getModifiers()) || m.getReturnType() == void.class) {
                     continue;
                 }
+                m.setAccessible(true);
                 return m.invoke(target);
             } catch (NoSuchMethodException e) {
                 // next candidate
@@ -200,15 +186,26 @@ public final class DesignerBridge {
         return null;
     }
 
+    static Object callWith(Object target, String name, String arg) {
+        if (target == null) {
+            return null;
+        }
+        try {
+            return target.getClass().getMethod(name, String.class).invoke(target, arg);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     static String string(Object target, String[] names) {
         Object v = call(target, names);
         return v == null ? null : v.toString().trim();
     }
 
-    private static void logOnce(Object e, String pkg, String folder, String server) {
+    private static void logOnce(Object e, String pkg, String folder, String server, boolean lsd) {
         if (LOGGED.compareAndSet(false, true)) {
             Activator.info("Designer node " + e.getClass().getName() + " resolved to package=" + pkg + ", folder=" + folder
-                    + ", server=" + server);
+                    + ", server=" + server + ", localDev=" + lsd);
         }
     }
 }

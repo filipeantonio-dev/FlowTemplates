@@ -207,6 +207,60 @@ public final class Probe {
         return v.getClass().getName() + ": " + v;
     }
 
+
+    // ------------------------------------------------------------ grep flows
+
+    /**
+     * Searches flow.xml files of all non-Wfa packages for a text (e.g. "getLastError") and returns
+     * the matching lines, to compare our generated format with flows saved by Designer.
+     */
+    public static void grepFlows(IData pipeline) {
+        String text = get(pipeline, "text");
+        int max = 40;
+        List<String> out = new ArrayList<String>();
+        File packages = packageDir("WfaFlowTemplatesSpike").getParentFile();
+        File[] pkgs = packages.listFiles();
+        if (text != null && pkgs != null) {
+            Arrays.sort(pkgs);
+            for (File p : pkgs) {
+                if (p.getName().startsWith("Wfa")) {
+                    continue;
+                }
+                grep(new File(p, "ns"), p.getName(), text, out, max);
+                if (out.size() >= max) {
+                    break;
+                }
+            }
+        }
+        put(pipeline, "matches", out.toArray(new String[0]));
+    }
+
+    private static void grep(File dir, String pkg, String text, List<String> out, int max) {
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return;
+        }
+        for (File c : children) {
+            if (out.size() >= max) {
+                return;
+            }
+            if (c.isDirectory()) {
+                grep(c, pkg, text, out, max);
+            } else if (c.getName().equals("flow.xml")) {
+                String[] lines = read(c).split("\\r?\\n");
+                for (int i = 0; i < lines.length && out.size() < max; i++) {
+                    if (lines[i].contains(text)) {
+                        StringBuilder ctx = new StringBuilder(pkg + " " + c.getParentFile().getName() + ":" + (i + 1) + ":");
+                        for (int j = i; j < Math.min(lines.length, i + 6); j++) {
+                            ctx.append("\n").append(lines[j].trim());
+                        }
+                        out.add(ctx.toString());
+                    }
+                }
+            }
+        }
+    }
+
     // --------------------------------------------------------------- helpers
 
     static File packageDir(String pkg) {

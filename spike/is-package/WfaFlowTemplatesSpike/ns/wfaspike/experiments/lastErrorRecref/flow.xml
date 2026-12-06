@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<FLOW VERSION="3.0" CLEANUP="true">
+  <COMMENT/>
+  <SEQUENCE NAME="tryCatch" TIMEOUT="" EXIT-ON="SUCCESS">
+    <COMMENT>recref path</COMMENT>
+    <SEQUENCE NAME="try" TIMEOUT="" EXIT-ON="FAILURE">
+      <COMMENT/>
+      <EXIT FROM="try" SIGNAL="FAILURE" FAILURE-MESSAGE="boom from try"/>
+    </SEQUENCE>
+    <SEQUENCE NAME="catch" TIMEOUT="" EXIT-ON="DONE">
+      <COMMENT/>
+      <INVOKE TIMEOUT="" SERVICE="pub.flow:getLastError" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+        <COMMENT/>
+        <MAP MODE="OUTPUT">
+          <MAPCOPY FROM="/lastError;4;0;pub.event:exceptionInfo/error;1;0" TO="/errorMessage;1;0"/>
+        </MAP>
+      </INVOKE>
+    </SEQUENCE>
+  </SEQUENCE>
+</FLOW>

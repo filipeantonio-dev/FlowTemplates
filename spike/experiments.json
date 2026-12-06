@@ -1,0 +1,97 @@
+{
+  "wfaspike.experiments:lastErrorRecref": {
+    "comment": "SPIKE: catch maps lastError/error with the record-reference path (/lastError;4;0;pub.event:exceptionInfo/error;1;0).",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "errorMessage",
+        "type": "field"
+      }
+    ]
+  },
+  "wfaspike.experiments:lastErrorRecord": {
+    "comment": "SPIKE: catch maps lastError/error with a plain record path (/lastError;2;0/error;1;0).",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "errorMessage",
+        "type": "field"
+      }
+    ]
+  },
+  "wfaspike.experiments:lastErrorRaw": {
+    "comment": "SPIKE: catch invokes getLastError without mapping, to see the raw lastError in the pipeline.",
+    "inputs": [],
+    "outputs": []
+  },
+  "wfaspike.experiments:variableSubstitution": {
+    "comment": "SPIKE: MAP setter with pipeline variable substitution (VARIABLES=true): b = 'x-%a%'.",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "b",
+        "type": "field"
+      }
+    ]
+  },
+  "wfaspike.experiments:lastErrorFromService": {
+    "comment": "SPIKE: try invokes pub.math:addInts with an invalid number; catch maps lastError/error.",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "errorMessage",
+        "type": "field"
+      }
+    ]
+  },
+  "wfaspike.experiments:lastErrorExitParent": {
+    "comment": "SPIKE: try exits with EXIT FROM $parent SIGNAL FAILURE; catch maps lastError/error.",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "errorMessage",
+        "type": "field"
+      }
+    ]
+  },
+  "wfaspike.experiments:svcRecordPath": {
+    "comment": "SPIKE: service exception; record path /lastError;2;0/error;1;0",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "errorMessage",
+        "type": "field"
+      }
+    ]
+  },
+  "wfaspike.experiments:svcRecref2": {
+    "comment": "SPIKE: service exception; recref variant /lastError;2;0;pub.event:exceptionInfo/error;1;0",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "errorMessage",
+        "type": "field"
+      }
+    ]
+  },
+  "wfaspike.experiments:svcSubstitution": {
+    "comment": "SPIKE: service exception; setter %lastError/error% with variable substitution",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "errorMessage",
+        "type": "field"
+      }
+    ]
+  },
+  "wfaspike.experiments:exitSubstitution": {
+    "comment": "SPIKE: service exception; EXIT + setter %lastError/error%",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "errorMessage",
+        "type": "field"
+      }
+    ]
+  }
+}

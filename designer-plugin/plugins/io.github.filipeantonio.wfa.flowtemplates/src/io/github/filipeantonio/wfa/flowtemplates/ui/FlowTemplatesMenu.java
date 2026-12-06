@@ -135,7 +135,11 @@ public class FlowTemplatesMenu extends CompoundContributionItem {
                         cache.putListing(key, api.listTemplates(customPackages, customRoot), info);
                     }
                 } catch (Exception e) {
+                    Activator.warn("Could not load templates from " + conn.describe() + ": " + e.getMessage(), e);
                     cache.putError(key, e);
+                } catch (Throwable t) {
+                    Activator.error("Unexpected failure loading templates from " + conn.describe(), t);
+                    cache.putError(key, new Exception(t.toString(), t));
                 } finally {
                     cache.finishLoading(key);
                 }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<FLOW VERSION="3.0" CLEANUP="true">
+  <COMMENT/>
+  <MAP MODE="STANDALONE">
+    <COMMENT>a</COMMENT>
+    <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/a;1;0">
+      <DATA ENCODING="XMLValues" I18N="true">
+        <Values version="2.0">
+          <value name="xml">A</value>
+        </Values>
+      </DATA>
+    </MAPSET>
+  </MAP>
+  <MAP MODE="STANDALONE">
+    <COMMENT>b</COMMENT>
+    <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="true" GLOBALVARIABLES="false" FIELD="/b;1;0">
+      <DATA ENCODING="XMLValues" I18N="true">
+        <Values version="2.0">
+          <value name="xml">x-%a%</value>
+        </Values>
+      </DATA>
+    </MAPSET>
+  </MAP>
+</FLOW>

@@ -100,7 +100,7 @@
       <value name="modifiable">true</value>
     </record>
   </record>
-  <value name="node_comment">Base error-handling structure: main (exit on DONE) &gt; tryCatch (exit on SUCCESS) &gt; try (exit on FAILURE) + catch (exit on DONE, pub.flow:getLastError), followed by finally (always runs). Put the business logic in the 'try' sequence and clean-up in 'finally'. Generates a correlationId when none is given.</value>
+  <value name="node_comment">Base error-handling structure: main (exit on DONE) &gt; tryCatch (exit on SUCCESS) &gt; try (exit on FAILURE) + catch (exit on DONE, pub.flow:getLastError), followed by finally (always runs). Put the business logic in the 'try' sequence and clean-up in 'finally'. Generates a correlationId when none is given. Note: a failure signaled by an EXIT step carries no exception details (getLastError is empty): errorMessage then gets a default text.</value>
   <value name="node_type">service</value>
   <value name="node_subtype">unknown</value>
   <value name="node_nsName">wfa.templates.core:tryCatchFinally</value>

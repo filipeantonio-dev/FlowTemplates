@@ -40,6 +40,21 @@ public final class tools
 
 
 
+	public static final void grepFlows (IData pipeline)
+        throws ServiceException
+	{
+		// --- <<IS-START(grepFlows)>> ---
+		// @sigtype java 3.5
+		// [i] field:0:required text
+		// [o] field:1:required matches
+		wfaspike.core.Probe.grepFlows(pipeline);
+		// --- <<IS-END>> ---
+
+
+	}
+
+
+
 	public static final void introspectClass (IData pipeline)
         throws ServiceException
 	{

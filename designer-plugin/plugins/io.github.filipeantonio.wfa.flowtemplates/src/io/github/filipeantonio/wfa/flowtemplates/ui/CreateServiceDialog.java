@@ -220,18 +220,19 @@ public class CreateServiceDialog extends TitleAreaDialog {
     }
 
     private static void afterRemoteCreate(AdminApi.Created created, SelectionContext ctx) {
-        boolean refreshed = DesignerBridge.refreshNavigator();
-        boolean opened = DesignerBridge.openService(ctx.getServerAlias(), created.createdService);
+        boolean refreshed = DesignerBridge.refresh(ctx.getNode());
         StringBuilder msg = new StringBuilder("Created " + created.createdService + " in package " + ctx.getPackageName() + ".");
         if (!refreshed) {
-            msg.append("\n\nRefresh the server in the Package Navigator to see it.");
-        }
-        if (!opened) {
-            msg.append("\nOpen it from the Package Navigator.");
+            msg.append("\n\nRefresh the package in the Package Navigator to see it.");
         }
         if (!created.warnings.isEmpty()) {
             msg.append("\n\nNotes:\n- ").append(String.join("\n- ", created.warnings));
         }
         MessageDialog.openInformation(Ui.shell(), Ui.TITLE, msg.toString());
+        if (refreshed) {
+            // refreshNode() reloads children lazily: select the new service a moment later.
+            org.eclipse.swt.widgets.Display.getDefault().timerExec(800,
+                    () -> DesignerBridge.reveal(ctx.getNode(), ctx.getFolderPath(), created.createdService));
+        }
     }
 }

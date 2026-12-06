@@ -10,6 +10,7 @@ import org.eclipse.core.resources.IContainer;
  * @param folderPath  folder full name (e.g. "orders.process"), empty when a package is selected
  * @param localDev    true in Local Service Development mode
  * @param nsDir       LSD only: the package's ns folder in the workspace
+ * @param node        remote only: the Designer navigator node (for refresh), may be null
  */
 public final class SelectionContext {
 
@@ -18,14 +19,16 @@ public final class SelectionContext {
     private final String folderPath;
     private final boolean localDev;
     private final IContainer nsDir;
+    private final Object node;
 
     public SelectionContext(String serverAlias, String packageName, String folderPath, boolean localDev,
-            IContainer nsDir) {
+            IContainer nsDir, Object node) {
         this.serverAlias = serverAlias == null ? "" : serverAlias;
         this.packageName = packageName;
         this.folderPath = folderPath == null ? "" : folderPath;
         this.localDev = localDev;
         this.nsDir = nsDir;
+        this.node = node;
     }
 
     public String getServerAlias() { return serverAlias; }
@@ -33,6 +36,17 @@ public final class SelectionContext {
     public String getFolderPath() { return folderPath; }
     public boolean isLocalDev() { return localDev; }
     public IContainer getNsDir() { return nsDir; }
+    public Object getNode() { return node; }
+
+    /** Same context in Local Service Development mode, writing to the given ns folder. */
+    public SelectionContext withLocalNsDir(IContainer ns) {
+        return new SelectionContext(serverAlias, packageName, folderPath, true, ns, node);
+    }
+
+    /** Same context in remote mode (LSD project not found in the workspace). */
+    public SelectionContext asRemote() {
+        return new SelectionContext(serverAlias, packageName, folderPath, false, null, node);
+    }
 
     /** WfaFlowTemplates itself and vendor (Wm*) packages never receive new services. */
     public boolean isBlockedTarget() {

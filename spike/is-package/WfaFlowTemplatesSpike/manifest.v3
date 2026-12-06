@@ -3,7 +3,7 @@
 <Values version="2.0">
   <value name="enabled">yes</value>
   <value name="system_package">no</value>
-  <value name="version">0.1.0</value>
+  <value name="version">0.4.0</value>
   <value name="build">1</value>
   <value name="description">{fa} WfaFlowTemplates - Phase 0 spike probes (read-only). Development servers only; remove after the spike.</value>
   <value name="listACL">Administrators</value>

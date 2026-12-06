@@ -45,6 +45,7 @@ SPIKE_COMMENTS = {
     "listServices": "SPIKE: lists services below a folder of any package by reading its ns directory (e.g. WmRoot / wm.server.access). Read-only.",
     "readNodeFiles": "SPIKE: returns the raw files (node.ndf, flow.xml, java.frag) of a node, to compare formats. Read-only.",
     "aclProbe": "SPIKE: calls the ACLManager getters for a node to discover how ACLs are read. Read-only.",
+    "grepFlows": "SPIKE: searches flow.xml files of the other packages for a text and returns the matching lines. Read-only.",
 }
 
 PACKAGES = [
@@ -59,7 +60,7 @@ PACKAGES = [
      "java_source": Path("code/source/wfaspike/tools.java"),
      "java_folder": "wfaspike.tools",
      "comments": SPIKE_COMMENTS,
-     "templates": None},
+     "templates": ROOT / "spike" / "experiments.json"},
 ]
 
 SIG_LINE = re.compile(r"^\s*//\s*\[(i|o)\]\s*(-*)\s*(field|record|object|recref):(\d):(required|optional)\s+(\S+)(.*)$")

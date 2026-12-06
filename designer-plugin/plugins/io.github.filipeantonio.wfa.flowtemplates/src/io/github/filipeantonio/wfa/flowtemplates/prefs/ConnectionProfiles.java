@@ -20,6 +20,9 @@ import io.github.filipeantonio.wfa.flowtemplates.core.Json;
  */
 public final class ConnectionProfiles {
 
+    /** Id of the built-in profile used until the user saves profiles. */
+    public static final String DEFAULT_PROFILE_ID = "default-local";
+
     private ConnectionProfiles() {
     }
 
@@ -42,8 +45,9 @@ public final class ConnectionProfiles {
             Activator.warn("Invalid connection profiles in preferences; using defaults", e);
         }
         if (out.isEmpty()) {
-            out.add(new IsConnection.Builder().name("Local IS").host("localhost").port(5555).user("Administrator")
-                    .isDefault(true).build());
+            // Fixed id: the template cache is keyed by profile id, a random one would never hit.
+            out.add(new IsConnection.Builder().id(DEFAULT_PROFILE_ID).name("Local IS").host("localhost").port(5555)
+                    .user("Administrator").password(readPassword(DEFAULT_PROFILE_ID)).isDefault(true).build());
         }
         return out;
     }

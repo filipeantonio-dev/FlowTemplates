@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<FLOW VERSION="3.0" CLEANUP="true">
+  <COMMENT/>
+  <SEQUENCE NAME="tryCatch" TIMEOUT="" EXIT-ON="SUCCESS">
+    <COMMENT>raw</COMMENT>
+    <SEQUENCE NAME="try" TIMEOUT="" EXIT-ON="FAILURE">
+      <COMMENT/>
+      <EXIT FROM="try" SIGNAL="FAILURE" FAILURE-MESSAGE="boom from try"/>
+    </SEQUENCE>
+    <SEQUENCE NAME="catch" TIMEOUT="" EXIT-ON="DONE">
+      <COMMENT/>
+      <INVOKE TIMEOUT="" SERVICE="pub.flow:getLastError" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+        <COMMENT/>
+      </INVOKE>
+    </SEQUENCE>
+  </SEQUENCE>
+</FLOW>

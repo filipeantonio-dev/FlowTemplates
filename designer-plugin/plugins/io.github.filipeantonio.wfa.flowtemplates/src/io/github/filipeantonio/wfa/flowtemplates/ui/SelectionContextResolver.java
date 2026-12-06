@@ -55,7 +55,34 @@ public final class SelectionContextResolver {
                 return lsd;
             }
         }
-        return DesignerBridge.resolveRemote(element);
+        SelectionContext ctx = DesignerBridge.resolveRemote(element);
+        if (ctx != null && ctx.isLocalDev()) {
+            // Designer marks LSD packages on the node; the files live in a workspace project.
+            IContainer ns = findLocalNsDir(ctx.getPackageName());
+            return ns != null ? ctx.withLocalNsDir(ns) : ctx.asRemote();
+        }
+        return ctx;
+    }
+
+    /** Workspace project (or project folder) holding package {@code pkg}: manifest.v3 + ns/. */
+    static IContainer findLocalNsDir(String pkg) {
+        org.eclipse.core.resources.IWorkspaceRoot root = org.eclipse.core.resources.ResourcesPlugin.getWorkspace().getRoot();
+        for (org.eclipse.core.resources.IProject p : root.getProjects()) {
+            if (!p.isOpen()) {
+                continue;
+            }
+            for (IContainer c : new IContainer[] {p, p.getFolder(pkg)}) {
+                if (!c.exists()) {
+                    continue;
+                }
+                if ((c == p ? p.getName().equals(pkg) : true)
+                        && c.getFile(new org.eclipse.core.runtime.Path("manifest.v3")).exists()
+                        && c.getFolder(new org.eclipse.core.runtime.Path("ns")).exists()) {
+                    return c.getFolder(new org.eclipse.core.runtime.Path("ns"));
+                }
+            }
+        }
+        return null;
     }
 
     /** LSD: find the enclosing package directory (manifest.v3 + ns/). */
@@ -83,7 +110,7 @@ public final class SelectionContextResolver {
             folder = String.join(".", selected.getFullPath().makeRelativeTo(ns.getFullPath()).segments());
         }
         String pkgName = pkgDir.getName();
-        return new SelectionContext("", pkgName, folder, true, ns);
+        return new SelectionContext("", pkgName, folder, true, ns, null);
     }
 
     private static boolean isService(IContainer c) {

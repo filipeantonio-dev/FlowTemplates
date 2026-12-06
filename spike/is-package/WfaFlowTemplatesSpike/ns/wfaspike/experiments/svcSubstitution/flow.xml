@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<FLOW VERSION="3.0" CLEANUP="true">
+  <COMMENT/>
+  <SEQUENCE NAME="tryCatch" TIMEOUT="" EXIT-ON="SUCCESS">
+    <COMMENT/>
+    <SEQUENCE NAME="try" TIMEOUT="" EXIT-ON="FAILURE">
+      <COMMENT/>
+      <INVOKE TIMEOUT="" SERVICE="pub.math:addInts" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+        <COMMENT/>
+        <MAP MODE="INPUT">
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/num1;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">x</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/num2;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">1</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+        </MAP>
+      </INVOKE>
+    </SEQUENCE>
+    <SEQUENCE NAME="catch" TIMEOUT="" EXIT-ON="DONE">
+      <COMMENT/>
+      <INVOKE TIMEOUT="" SERVICE="pub.flow:getLastError" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+        <COMMENT/>
+      </INVOKE>
+      <MAP MODE="STANDALONE">
+        <COMMENT/>
+        <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="true" GLOBALVARIABLES="false" FIELD="/errorMessage;1;0">
+          <DATA ENCODING="XMLValues" I18N="true">
+            <Values version="2.0">
+              <value name="xml">%lastError/error%</value>
+            </Values>
+          </DATA>
+        </MAPSET>
+        <MAPDELETE FIELD="/lastError;2;0"/>
+      </MAP>
+    </SEQUENCE>
+  </SEQUENCE>
+</FLOW>
