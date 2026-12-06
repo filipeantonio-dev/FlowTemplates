@@ -1,4 +1,4 @@
-# {fa} filipeantonio.dev - [WfaFlowTemplates]
+# {fa} WfaFlowTemplates
 
 **Flow Service templates for IBM webMethods Integration Server, with a Designer plug-in to create new services from them in two clicks.**
 
