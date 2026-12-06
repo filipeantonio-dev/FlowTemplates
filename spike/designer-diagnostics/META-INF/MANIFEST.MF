@@ -1,0 +1,14 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: WfaFlowTemplates Designer Diagnostics (spike)
+Bundle-SymbolicName: io.github.filipeantonio.wfa.spike.diagnostics;singleton:=true
+Bundle-Version: 0.1.0.qualifier
+Bundle-Vendor: {fa} filipeantonio-dev
+Bundle-RequiredExecutionEnvironment: JavaSE-11
+Automatic-Module-Name: io.github.filipeantonio.wfa.spike.diagnostics
+Require-Bundle: org.eclipse.ui,
+ org.eclipse.core.runtime,
+ org.eclipse.core.resources,
+ org.eclipse.core.commands,
+ org.eclipse.jface
+Bundle-ActivationPolicy: lazy

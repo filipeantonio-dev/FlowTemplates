@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<FLOW VERSION="3.0" CLEANUP="true">
+  <COMMENT/>
+  <SEQUENCE NAME="main" TIMEOUT="" EXIT-ON="DONE">
+    <COMMENT>Error-handling structure (do not change the EXIT-ON settings)</COMMENT>
+    <SEQUENCE NAME="tryCatch" TIMEOUT="" EXIT-ON="SUCCESS">
+      <COMMENT>Runs 'try'; if it fails, runs 'catch'</COMMENT>
+      <SEQUENCE NAME="try" TIMEOUT="" EXIT-ON="FAILURE">
+        <COMMENT>Business logic. Any failing step jumps to 'catch'.</COMMENT>
+        <BRANCH TIMEOUT="" LABELEXPRESSIONS="true">
+          <COMMENT>Ensure a correlationId (generated when missing)</COMMENT>
+          <SEQUENCE NAME="%correlationId% == $null || %correlationId% == &quot;&quot;" TIMEOUT="" EXIT-ON="FAILURE">
+            <COMMENT/>
+            <INVOKE TIMEOUT="" SERVICE="pub.utils:generateUUID" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+              <COMMENT/>
+              <MAP MODE="OUTPUT">
+                <MAPCOPY FROM="/UUID;1;0" TO="/correlationId;1;0"/>
+                <MAPDELETE FIELD="/UUID;1;0"/>
+              </MAP>
+            </INVOKE>
+          </SEQUENCE>
+        </BRANCH>
+        <MAP MODE="STANDALONE" NAME="businessLogic">
+          <COMMENT>TODO: business logic. Read inputData, write outputData.</COMMENT>
+        </MAP>
+        <MAP MODE="STANDALONE">
+          <COMMENT>Success</COMMENT>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/status;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">SUCCESS</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+        </MAP>
+      </SEQUENCE>
+      <SEQUENCE NAME="catch" TIMEOUT="" EXIT-ON="DONE">
+        <COMMENT>Error handling. Errors are returned in status/errorMessage, not rethrown. To propagate the error instead, add an EXIT ($flow, FAILURE) step after 'main'.</COMMENT>
+        <INVOKE TIMEOUT="" SERVICE="pub.flow:getLastError" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+          <COMMENT>Details of the error raised in 'try'</COMMENT>
+          <MAP MODE="OUTPUT">
+            <MAPCOPY FROM="/lastError;4;0;pub.event:exceptionInfo/error;1;0" TO="/errorMessage;1;0"/>
+            <MAPDELETE FIELD="/lastError;4;0;pub.event:exceptionInfo"/>
+          </MAP>
+        </INVOKE>
+        <MAP MODE="STANDALONE">
+          <COMMENT>Error</COMMENT>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/status;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">ERROR</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+        </MAP>
+      </SEQUENCE>
+    </SEQUENCE>
+    <SEQUENCE NAME="finally" TIMEOUT="" EXIT-ON="DONE">
+      <COMMENT>Always runs (success or error): release resources, final logging.</COMMENT>
+      <MAP MODE="STANDALONE" NAME="cleanup">
+        <COMMENT>TODO: clean-up</COMMENT>
+      </MAP>
+    </SEQUENCE>
+  </SEQUENCE>
+</FLOW>

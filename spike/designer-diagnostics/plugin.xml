@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<!--
+  Phase 0 spike: adds "WfaFlowTemplates: Diagnose selection" to EVERY context menu.
+  Right-click a package and a folder in the Package Navigator (remote IS and Local Service
+  Development) and paste the report into docs/spike-results.md. Uninstall after the spike.
+-->
+<plugin>
+   <extension point="org.eclipse.ui.commands">
+      <command
+            id="io.github.filipeantonio.wfa.spike.diagnose"
+            name="WfaFlowTemplates: Diagnose selection">
+      </command>
+   </extension>
+   <extension point="org.eclipse.ui.handlers">
+      <handler
+            class="io.github.filipeantonio.wfa.spike.DiagnoseHandler"
+            commandId="io.github.filipeantonio.wfa.spike.diagnose">
+      </handler>
+   </extension>
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution
+            allPopups="true"
+            locationURI="popup:org.eclipse.ui.popup.any?after=additions">
+         <command
+               commandId="io.github.filipeantonio.wfa.spike.diagnose"
+               label="WfaFlowTemplates: Diagnose selection"
+               style="push">
+         </command>
+      </menuContribution>
+   </extension>
+</plugin>

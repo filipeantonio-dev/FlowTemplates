@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<FLOW VERSION="3.0" CLEANUP="true">
+  <COMMENT/>
+  <SEQUENCE NAME="main" TIMEOUT="" EXIT-ON="DONE">
+    <COMMENT>Error-handling structure (do not change the EXIT-ON settings)</COMMENT>
+    <SEQUENCE NAME="tryCatch" TIMEOUT="" EXIT-ON="SUCCESS">
+      <COMMENT>Runs 'try'; if it fails, runs 'catch'</COMMENT>
+      <SEQUENCE NAME="try" TIMEOUT="" EXIT-ON="FAILURE">
+        <COMMENT>Validation and business logic</COMMENT>
+        <BRANCH TIMEOUT="" LABELEXPRESSIONS="true">
+          <COMMENT>Ensure a correlationId (generated when missing)</COMMENT>
+          <SEQUENCE NAME="%correlationId% == $null || %correlationId% == &quot;&quot;" TIMEOUT="" EXIT-ON="FAILURE">
+            <COMMENT/>
+            <INVOKE TIMEOUT="" SERVICE="pub.utils:generateUUID" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+              <COMMENT/>
+              <MAP MODE="OUTPUT">
+                <MAPCOPY FROM="/UUID;1;0" TO="/correlationId;1;0"/>
+                <MAPDELETE FIELD="/UUID;1;0"/>
+              </MAP>
+            </INVOKE>
+          </SEQUENCE>
+        </BRANCH>
+        <BRANCH TIMEOUT="" SWITCH="/requestBody" LABELEXPRESSIONS="false">
+          <COMMENT>Payload validation: missing body -&gt; HTTP 400</COMMENT>
+          <SEQUENCE NAME="$null" TIMEOUT="" EXIT-ON="FAILURE">
+            <COMMENT/>
+            <MAP MODE="STANDALONE">
+              <COMMENT>Bad request</COMMENT>
+              <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/httpStatus;1;0">
+                <DATA ENCODING="XMLValues" I18N="true">
+                  <Values version="2.0">
+                    <value name="xml">400</value>
+                  </Values>
+                </DATA>
+              </MAPSET>
+            </MAP>
+            <EXIT FROM="try" SIGNAL="FAILURE" FAILURE-MESSAGE="Request body is required"/>
+          </SEQUENCE>
+        </BRANCH>
+        <MAP MODE="STANDALONE" NAME="validate">
+          <COMMENT>TODO: schema validation. Replace with INVOKE pub.schema:validate (conformsTo = your document type); on errors set httpStatus=400 and EXIT 'try' with FAILURE.</COMMENT>
+        </MAP>
+        <MAP MODE="STANDALONE" NAME="businessLogic">
+          <COMMENT>TODO: business logic. Read requestBody/headers, write responseBody.</COMMENT>
+        </MAP>
+        <MAP MODE="STANDALONE">
+          <COMMENT>Success</COMMENT>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/httpStatus;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">200</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/status;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">SUCCESS</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+        </MAP>
+      </SEQUENCE>
+      <SEQUENCE NAME="catch" TIMEOUT="" EXIT-ON="DONE">
+        <COMMENT>Maps errors to the HTTP response. Validation errors keep 400; anything else becomes 500.</COMMENT>
+        <INVOKE TIMEOUT="" SERVICE="pub.flow:getLastError" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+          <COMMENT>Details of the error raised in 'try'</COMMENT>
+          <MAP MODE="OUTPUT">
+            <MAPCOPY FROM="/lastError;4;0;pub.event:exceptionInfo/error;1;0" TO="/errorMessage;1;0"/>
+            <MAPDELETE FIELD="/lastError;4;0;pub.event:exceptionInfo"/>
+          </MAP>
+        </INVOKE>
+        <BRANCH TIMEOUT="" SWITCH="/httpStatus" LABELEXPRESSIONS="false">
+          <COMMENT>Technical error when no status was set</COMMENT>
+          <SEQUENCE NAME="$null" TIMEOUT="" EXIT-ON="FAILURE">
+            <COMMENT/>
+            <MAP MODE="STANDALONE">
+              <COMMENT>Internal error</COMMENT>
+              <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/httpStatus;1;0">
+                <DATA ENCODING="XMLValues" I18N="true">
+                  <Values version="2.0">
+                    <value name="xml">500</value>
+                  </Values>
+                </DATA>
+              </MAPSET>
+            </MAP>
+          </SEQUENCE>
+        </BRANCH>
+        <MAP MODE="STANDALONE">
+          <COMMENT>Error response</COMMENT>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/status;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">ERROR</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="true" GLOBALVARIABLES="false" FIELD="/responseBody;2;0/errorMessage;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">%errorMessage%</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="true" GLOBALVARIABLES="false" FIELD="/responseBody;2;0/correlationId;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">%correlationId%</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+        </MAP>
+      </SEQUENCE>
+    </SEQUENCE>
+    <SEQUENCE NAME="finally" TIMEOUT="" EXIT-ON="DONE">
+      <COMMENT>Always sets the HTTP status and Content-Type</COMMENT>
+      <INVOKE TIMEOUT="" SERVICE="pub.flow:setResponseCode" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+        <COMMENT>HTTP status from httpStatus</COMMENT>
+        <MAP MODE="INPUT">
+          <MAPCOPY FROM="/httpStatus;1;0" TO="/responseCode;1;0"/>
+        </MAP>
+      </INVOKE>
+      <INVOKE TIMEOUT="" SERVICE="pub.flow:setResponseHeader" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+        <COMMENT>Content-Type</COMMENT>
+        <MAP MODE="INPUT">
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/fieldName;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">Content-Type</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/fieldValue;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">application/json; charset=UTF-8</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+        </MAP>
+      </INVOKE>
+    </SEQUENCE>
+  </SEQUENCE>
+</FLOW>

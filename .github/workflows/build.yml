@@ -1,0 +1,81 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  is-package:
+    name: IS package (Java 8 bytecode, stubs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generated IS metadata is up to date
+        run: python3 tools/gen_is_metadata.py --check
+
+      - name: XML files are well-formed
+        run: |
+          python3 - <<'EOF'
+          import pathlib, sys, xml.dom.minidom
+          bad = []
+          for p in pathlib.Path(".").rglob("*"):
+              if p.suffix in {".ndf", ".xml", ".frag", ".v3"} and ".git" not in p.parts and "target" not in p.parts:
+                  try:
+                      xml.dom.minidom.parse(str(p))
+                  except Exception as e:
+                      bad.append(f"{p}: {e}")
+          print("\n".join(bad) or "All XML files are well-formed")
+          sys.exit(1 if bad else 0)
+          EOF
+
+      - name: Build and test IS package
+        run: mvn -B -ntp -f is-package/pom.xml install
+
+      - name: Build spike IS package
+        run: mvn -B -ntp -f spike/is-package/pom.xml package
+
+      - name: Package ZIPs
+        run: |
+          python3 tools/package_is.py is-package/WfaFlowTemplates dist/WfaFlowTemplates.zip
+          python3 tools/package_is.py spike/is-package/WfaFlowTemplatesSpike dist/WfaFlowTemplatesSpike.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: is-packages
+          path: dist/*.zip
+
+  designer-diagnostics:
+    name: Spike Designer diagnostics plug-in (Tycho)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Build
+        run: mvn -B -ntp -f spike/designer-diagnostics/pom.xml package
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: designer-diagnostics
+          path: spike/designer-diagnostics/target/*.jar

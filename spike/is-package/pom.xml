@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Phase 0 spike package (WfaFlowTemplatesSpike). Compiles code/source into code/classes.
+  Requires the stubs to be installed first:  mvn -f is-package/pom.xml install
+  Then:                                      mvn -f spike/is-package/pom.xml package
+  Or against a real IS:                      add -Plocal-is -Dwm.home=C:/SoftwareAG
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.filipeantonio.wfa</groupId>
+    <artifactId>wfa-flowtemplates-is-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <relativePath>../../is-package/pom.xml</relativePath>
+  </parent>
+
+  <artifactId>wfa-flowtemplates-spike-is</artifactId>
+  <packaging>jar</packaging>
+  <name>WfaFlowTemplates spike IS package classes</name>
+
+  <properties>
+    <is.package.dir>${project.basedir}/WfaFlowTemplatesSpike</is.package.dir>
+    <wm.home>C:/SoftwareAG</wm.home>
+  </properties>
+
+  <build>
+    <sourceDirectory>${is.package.dir}/code/source</sourceDirectory>
+    <outputDirectory>${is.package.dir}/code/classes</outputDirectory>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <skipIfEmpty>true</skipIfEmpty>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>stubs</id>
+      <activation>
+        <activeByDefault>true</activeByDefault>
+      </activation>
+      <dependencies>
+        <dependency>
+          <groupId>io.github.filipeantonio.wfa</groupId>
+          <artifactId>wfa-is-api-stubs</artifactId>
+          <version>${project.version}</version>
+          <scope>provided</scope>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>local-is</id>
+      <dependencies>
+        <dependency>
+          <groupId>com.softwareag.is</groupId>
+          <artifactId>wm-isserver</artifactId>
+          <version>local</version>
+          <scope>system</scope>
+          <systemPath>${wm.home}/IntegrationServer/lib/wm-isserver.jar</systemPath>
+        </dependency>
+        <dependency>
+          <groupId>com.softwareag.is</groupId>
+          <artifactId>wm-isclient</artifactId>
+          <version>local</version>
+          <scope>system</scope>
+          <systemPath>${wm.home}/common/lib/wm-isclient.jar</systemPath>
+        </dependency>
+      </dependencies>
+    </profile>
+  </profiles>
+</project>

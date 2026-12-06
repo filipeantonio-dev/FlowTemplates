@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<FLOW VERSION="3.0" CLEANUP="true">
+  <COMMENT/>
+  <SEQUENCE NAME="main" TIMEOUT="" EXIT-ON="DONE">
+    <COMMENT>Error-handling structure (do not change the EXIT-ON settings)</COMMENT>
+    <SEQUENCE NAME="tryCatch" TIMEOUT="" EXIT-ON="SUCCESS">
+      <COMMENT>Runs 'try'; if it fails, runs 'catch'</COMMENT>
+      <SEQUENCE NAME="try" TIMEOUT="" EXIT-ON="FAILURE">
+        <COMMENT>Batch processing</COMMENT>
+        <BRANCH TIMEOUT="" LABELEXPRESSIONS="true">
+          <COMMENT>Ensure a correlationId (generated when missing)</COMMENT>
+          <SEQUENCE NAME="%correlationId% == $null || %correlationId% == &quot;&quot;" TIMEOUT="" EXIT-ON="FAILURE">
+            <COMMENT/>
+            <INVOKE TIMEOUT="" SERVICE="pub.utils:generateUUID" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+              <COMMENT/>
+              <MAP MODE="OUTPUT">
+                <MAPCOPY FROM="/UUID;1;0" TO="/correlationId;1;0"/>
+                <MAPDELETE FIELD="/UUID;1;0"/>
+              </MAP>
+            </INVOKE>
+          </SEQUENCE>
+        </BRANCH>
+        <INVOKE TIMEOUT="" SERVICE="pub.list:sizeOfList" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+          <COMMENT>summary/total = number of items</COMMENT>
+          <MAP MODE="INPUT">
+            <MAPCOPY FROM="/items;2;1" TO="/fromList;3;1"/>
+          </MAP>
+          <MAP MODE="OUTPUT">
+            <MAPCOPY FROM="/size;1;0" TO="/summary;2;0/total;1;0"/>
+            <MAPDELETE FIELD="/size;1;0"/>
+            <MAPDELETE FIELD="/fromList;3;1"/>
+          </MAP>
+        </INVOKE>
+        <MAP MODE="STANDALONE">
+          <COMMENT>Initialise counters</COMMENT>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/summary;2;0/successCount;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">0</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/summary;2;0/failureCount;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">0</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+        </MAP>
+        <LOOP TIMEOUT="" IN-ARRAY="/items" OUT-ARRAY="">
+          <COMMENT>One iteration per item. Inside the loop 'items' is the current item and $iteration its 1-based position.</COMMENT>
+          <SEQUENCE NAME="itemTryCatch" TIMEOUT="" EXIT-ON="SUCCESS">
+            <COMMENT>Per-item error handling: a failing item does not stop the batch</COMMENT>
+            <SEQUENCE NAME="processItem" TIMEOUT="" EXIT-ON="FAILURE">
+              <COMMENT>Processing of one item</COMMENT>
+              <MAP MODE="STANDALONE" NAME="businessLogic">
+                <COMMENT>TODO: business logic for the current item (pipeline variable 'items').</COMMENT>
+              </MAP>
+              <INVOKE TIMEOUT="" SERVICE="pub.math:addInts" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+                <COMMENT>successCount + 1</COMMENT>
+                <MAP MODE="INPUT">
+                  <MAPCOPY FROM="/summary;2;0/successCount;1;0" TO="/num1;1;0"/>
+                  <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/num2;1;0">
+                    <DATA ENCODING="XMLValues" I18N="true">
+                      <Values version="2.0">
+                        <value name="xml">1</value>
+                      </Values>
+                    </DATA>
+                  </MAPSET>
+                </MAP>
+                <MAP MODE="OUTPUT">
+                  <MAPCOPY FROM="/value;1;0" TO="/summary;2;0/successCount;1;0"/>
+                  <MAPDELETE FIELD="/value;1;0"/>
+                </MAP>
+              </INVOKE>
+            </SEQUENCE>
+            <SEQUENCE NAME="itemCatch" TIMEOUT="" EXIT-ON="DONE">
+              <COMMENT>Records the failure and continues with the next item</COMMENT>
+              <INVOKE TIMEOUT="" SERVICE="pub.flow:getLastError" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+                <COMMENT/>
+                <MAP MODE="OUTPUT">
+                  <MAPCOPY FROM="/lastError;4;0;pub.event:exceptionInfo/error;1;0" TO="/failure;2;0/errorMessage;1;0"/>
+                  <MAPDELETE FIELD="/lastError;4;0;pub.event:exceptionInfo"/>
+                </MAP>
+              </INVOKE>
+              <MAP MODE="STANDALONE">
+                <COMMENT>Failure position</COMMENT>
+                <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="true" GLOBALVARIABLES="false" FIELD="/failure;2;0/index;1;0">
+                  <DATA ENCODING="XMLValues" I18N="true">
+                    <Values version="2.0">
+                      <value name="xml">%$iteration%</value>
+                    </Values>
+                  </DATA>
+                </MAPSET>
+              </MAP>
+              <INVOKE TIMEOUT="" SERVICE="pub.list:appendToDocumentList" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+                <COMMENT>Append to summary/failures</COMMENT>
+                <MAP MODE="INPUT">
+                  <MAPCOPY FROM="/summary;2;0/failures;2;1" TO="/toList;2;1"/>
+                  <MAPCOPY FROM="/failure;2;0" TO="/fromItem;2;0"/>
+                </MAP>
+                <MAP MODE="OUTPUT">
+                  <MAPCOPY FROM="/toList;2;1" TO="/summary;2;0/failures;2;1"/>
+                  <MAPDELETE FIELD="/toList;2;1"/>
+                  <MAPDELETE FIELD="/fromItem;2;0"/>
+                  <MAPDELETE FIELD="/failure;2;0"/>
+                </MAP>
+              </INVOKE>
+              <INVOKE TIMEOUT="" SERVICE="pub.math:addInts" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+                <COMMENT>failureCount + 1</COMMENT>
+                <MAP MODE="INPUT">
+                  <MAPCOPY FROM="/summary;2;0/failureCount;1;0" TO="/num1;1;0"/>
+                  <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/num2;1;0">
+                    <DATA ENCODING="XMLValues" I18N="true">
+                      <Values version="2.0">
+                        <value name="xml">1</value>
+                      </Values>
+                    </DATA>
+                  </MAPSET>
+                </MAP>
+                <MAP MODE="OUTPUT">
+                  <MAPCOPY FROM="/value;1;0" TO="/summary;2;0/failureCount;1;0"/>
+                  <MAPDELETE FIELD="/value;1;0"/>
+                </MAP>
+              </INVOKE>
+            </SEQUENCE>
+          </SEQUENCE>
+        </LOOP>
+        <BRANCH TIMEOUT="" LABELEXPRESSIONS="true">
+          <COMMENT>Overall status: SUCCESS when no item failed, otherwise PARTIAL</COMMENT>
+          <MAP MODE="STANDALONE" NAME="%summary/failureCount% == 0">
+            <COMMENT>All items processed</COMMENT>
+            <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/status;1;0">
+              <DATA ENCODING="XMLValues" I18N="true">
+                <Values version="2.0">
+                  <value name="xml">SUCCESS</value>
+                </Values>
+              </DATA>
+            </MAPSET>
+          </MAP>
+          <MAP MODE="STANDALONE" NAME="$default">
+            <COMMENT>Some items failed (see summary/failures)</COMMENT>
+            <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/status;1;0">
+              <DATA ENCODING="XMLValues" I18N="true">
+                <Values version="2.0">
+                  <value name="xml">PARTIAL</value>
+                </Values>
+              </DATA>
+            </MAPSET>
+          </MAP>
+        </BRANCH>
+      </SEQUENCE>
+      <SEQUENCE NAME="catch" TIMEOUT="" EXIT-ON="DONE">
+        <COMMENT>Unexpected error outside the per-item handling</COMMENT>
+        <INVOKE TIMEOUT="" SERVICE="pub.flow:getLastError" VALIDATE-IN="$none" VALIDATE-OUT="$none">
+          <COMMENT>Details of the error raised in 'try'</COMMENT>
+          <MAP MODE="OUTPUT">
+            <MAPCOPY FROM="/lastError;4;0;pub.event:exceptionInfo/error;1;0" TO="/errorMessage;1;0"/>
+            <MAPDELETE FIELD="/lastError;4;0;pub.event:exceptionInfo"/>
+          </MAP>
+        </INVOKE>
+        <MAP MODE="STANDALONE">
+          <COMMENT>Error</COMMENT>
+          <MAPSET NAME="Setter" OVERWRITE="true" VARIABLES="false" GLOBALVARIABLES="false" FIELD="/status;1;0">
+            <DATA ENCODING="XMLValues" I18N="true">
+              <Values version="2.0">
+                <value name="xml">ERROR</value>
+              </Values>
+            </DATA>
+          </MAPSET>
+        </MAP>
+      </SEQUENCE>
+    </SEQUENCE>
+    <SEQUENCE NAME="finally" TIMEOUT="" EXIT-ON="DONE">
+      <COMMENT>Always runs</COMMENT>
+      <MAP MODE="STANDALONE" NAME="cleanup">
+        <COMMENT>TODO: clean-up</COMMENT>
+      </MAP>
+    </SEQUENCE>
+  </SEQUENCE>
+</FLOW>

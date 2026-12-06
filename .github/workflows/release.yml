@@ -1,0 +1,51 @@
+name: release
+
+# Push a tag such as v1.0.0 to publish a GitHub Release.
+# Phase 1: publishes the IS package. The Designer plugin update site is added in Phase 2.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tag matches package version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(python3 -c "import xml.dom.minidom as m;d=m.parse('is-package/WfaFlowTemplates/manifest.v3');print([v.firstChild.data for v in d.getElementsByTagName('value') if v.getAttribute('name')=='version'][0])")
+          echo "tag=$TAG manifest=$PKG"
+          test "$TAG" = "$PKG"
+
+      - name: Generated IS metadata is up to date
+        run: python3 tools/gen_is_metadata.py --check
+
+      - name: Build and test
+        run: mvn -B -ntp -f is-package/pom.xml install
+
+      - name: Package
+        run: |
+          python3 tools/package_is.py is-package/WfaFlowTemplates dist/WfaFlowTemplates.zip
+          cd dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/WfaFlowTemplates.zip
+            dist/SHA256SUMS.txt
+          generate_release_notes: true

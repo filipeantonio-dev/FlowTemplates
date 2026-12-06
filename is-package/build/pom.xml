@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Compiles the Java sources of the WfaFlowTemplates package (code/source) straight into
+  the package's code/classes directory, as the Integration Server expects, and runs the
+  unit tests against a copy of the package in a temporary "packages" directory.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.filipeantonio.wfa</groupId>
+    <artifactId>wfa-flowtemplates-is-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>wfa-flowtemplates-is</artifactId>
+  <packaging>jar</packaging>
+  <name>WfaFlowTemplates IS package classes</name>
+
+  <properties>
+    <is.package.dir>${project.basedir}/../WfaFlowTemplates</is.package.dir>
+    <wm.home>C:/SoftwareAG</wm.home>
+    <wm.isserver.jar>${wm.home}/IntegrationServer/lib/wm-isserver.jar</wm.isserver.jar>
+    <wm.isclient.jar>${wm.home}/common/lib/wm-isclient.jar</wm.isclient.jar>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <sourceDirectory>${is.package.dir}/code/source</sourceDirectory>
+    <outputDirectory>${is.package.dir}/code/classes</outputDirectory>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <wfa.packageDir>${is.package.dir}</wfa.packageDir>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
+        <!-- The jar itself is not used: the IS loads code/classes directly. -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <skipIfEmpty>true</skipIfEmpty>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>stubs</id>
+      <activation>
+        <activeByDefault>true</activeByDefault>
+      </activation>
+      <dependencies>
+        <dependency>
+          <groupId>io.github.filipeantonio.wfa</groupId>
+          <artifactId>wfa-is-api-stubs</artifactId>
+          <version>${project.version}</version>
+          <scope>provided</scope>
+        </dependency>
+      </dependencies>
+    </profile>
+
+    <profile>
+      <id>local-is</id>
+      <properties>
+        <maven.test.skip>true</maven.test.skip>
+      </properties>
+      <dependencies>
+        <dependency>
+          <groupId>com.softwareag.is</groupId>
+          <artifactId>wm-isserver</artifactId>
+          <version>local</version>
+          <scope>system</scope>
+          <systemPath>${wm.isserver.jar}</systemPath>
+        </dependency>
+        <dependency>
+          <groupId>com.softwareag.is</groupId>
+          <artifactId>wm-isclient</artifactId>
+          <version>local</version>
+          <scope>system</scope>
+          <systemPath>${wm.isclient.jar}</systemPath>
+        </dependency>
+      </dependencies>
+    </profile>
+  </profiles>
+</project>

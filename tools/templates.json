@@ -1,0 +1,59 @@
+{
+  "wfa.templates.core:tryCatchFinally": {
+    "comment": "Base error-handling structure: main (exit on DONE) > tryCatch (exit on SUCCESS) > try (exit on FAILURE) + catch (exit on DONE, pub.flow:getLastError), followed by finally (always runs). Put the business logic in the 'try' sequence and clean-up in 'finally'. Generates a correlationId when none is given.",
+    "inputs": [
+      {"name": "inputData", "type": "record", "optional": true},
+      {"name": "correlationId", "type": "field", "optional": true}
+    ],
+    "outputs": [
+      {"name": "outputData", "type": "record", "optional": true},
+      {"name": "status", "type": "field", "optional": false},
+      {"name": "errorMessage", "type": "field", "optional": true}
+    ]
+  },
+  "wfa.templates.core:batchIterator": {
+    "comment": "Processes a list item by item with per-item error handling: a failing item is recorded in summary/failures and the loop continues. Business logic for one item goes in the 'processItem' sequence inside the LOOP.",
+    "inputs": [
+      {"name": "items", "type": "record", "dim": 1, "optional": false},
+      {"name": "correlationId", "type": "field", "optional": true}
+    ],
+    "outputs": [
+      {"name": "summary", "type": "record", "optional": false, "children": [
+        {"name": "total", "type": "field", "optional": false},
+        {"name": "successCount", "type": "field", "optional": false},
+        {"name": "failureCount", "type": "field", "optional": false},
+        {"name": "failures", "type": "record", "dim": 1, "optional": true, "children": [
+          {"name": "index", "type": "field", "optional": false},
+          {"name": "errorMessage", "type": "field", "optional": false}
+        ]}
+      ]},
+      {"name": "status", "type": "field", "optional": false},
+      {"name": "errorMessage", "type": "field", "optional": true}
+    ]
+  },
+  "wfa.templates.api:restApiWrapper": {
+    "comment": "REST resource service: validates the payload (400 on validation error), runs the business logic, maps technical errors to 500 and always sets the HTTP status code and Content-Type in 'finally'. Replace the validation step with pub.schema:validate against your document type.",
+    "inputs": [
+      {"name": "requestBody", "type": "record", "optional": true},
+      {"name": "headers", "type": "record", "optional": true},
+      {"name": "correlationId", "type": "field", "optional": true}
+    ],
+    "outputs": [
+      {"name": "responseBody", "type": "record", "optional": true},
+      {"name": "httpStatus", "type": "field", "optional": false},
+      {"name": "status", "type": "field", "optional": false},
+      {"name": "errorMessage", "type": "field", "optional": true}
+    ]
+  },
+  "wfa.templates.messaging:publishableDocHandler": {
+    "comment": "Trigger handler for a publishable document: reads _env (uuid) for correlation, runs the business logic and separates transient errors (pub.flow:throwExceptionForRetry, requires retries configured on the trigger) from permanent errors (logged, ackStatus=REJECTED). Replace canonicalDoc with a reference to your publishable document type.",
+    "inputs": [
+      {"name": "canonicalDoc", "type": "record", "optional": false}
+    ],
+    "outputs": [
+      {"name": "ackStatus", "type": "field", "optional": false},
+      {"name": "status", "type": "field", "optional": false},
+      {"name": "errorMessage", "type": "field", "optional": true}
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Values version="2.0">
+  <value name="enabled">yes</value>
+  <value name="system_package">no</value>
+  <value name="version">1.0.0</value>
+  <value name="build">1</value>
+  <value name="description">{fa} WfaFlowTemplates - Flow Service templates and Designer plugin back-end. https://github.com/filipeantonio-dev/WfaFlowTemplates</value>
+  <value name="listACL">Default</value>
+  <value name="webappLoad">yes</value>
+  <record name="requires" javaclass="com.wm.util.Values">
+  </record>
+  <record name="startup_services" javaclass="com.wm.util.Values">
+    <null name="wfa.templates.admin:onStartup"/>
+  </record>
+  <record name="shutdown_services" javaclass="com.wm.util.Values">
+  </record>
+  <record name="replication_services" javaclass="com.wm.util.Values">
+  </record>
+</Values>
