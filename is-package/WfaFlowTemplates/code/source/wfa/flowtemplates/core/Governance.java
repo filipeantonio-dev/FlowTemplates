@@ -21,9 +21,10 @@ import java.util.List;
  * <li>Runs once per package version (marker file), unless forced.</li>
  * </ul>
  *
- * The user/ACL management classes are reached by reflection (candidate method names are
- * listed below); the Phase 0 spike, item 7, confirms them per IS version. Every failure is
- * logged as WARN and never prevents the package from loading.
+ * The user/ACL management classes are reached by reflection. Method names below were confirmed
+ * against the IS 12.x jars (com.wm.app.b2b.server.UserManager / Group(UGClass) / ACLManager /
+ * Server); the Phase 0 spike, item 7, confirms them on 10.15 and that the changes survive a
+ * restart. Every failure is logged as WARN and never prevents the package from loading.
  */
 public final class Governance {
 
@@ -34,19 +35,33 @@ public final class Governance {
     // Candidate API (documented IS Java API names; confirmed by the spike).
     static final String USER_MANAGER = "com.wm.app.b2b.server.UserManager";
     static final String ACL_MANAGER = "com.wm.app.b2b.server.ACLManager";
+    static final String SERVER = "com.wm.app.b2b.server.Server";
+    static final String GROUP_CLASS = "com.wm.app.b2b.server.Group";
+
+    // UserManager (static): Group getGroup(String), Group addGroup(String), User getUser(String), boolean save()
     static final String[] GET_GROUP = {"getGroup"};
     static final String[] ADD_GROUP = {"addGroup"};
     static final String[] GET_USER = {"getUser"};
-    static final String[] ADD_USER_TO_GROUP_STATIC = {"addUserToGroup", "addMember"};
-    static final String[] GROUP_ADD_MEMBER = {"addUser", "addMember"};
-    static final String[] GROUP_HAS_MEMBER = {"containsUser", "isMember", "hasUser"};
-    static final String[] SAVE_GROUPS = {"saveGroups", "save"};
-    static final String[] GET_ACL = {"getAclGroup", "getACLGroup"};
-    static final String[] ADD_ACL = {"addAclGroup", "addACLGroup"};
-    static final String[] SET_WRITE_ACL = {"setWriteAclGroup", "setWriteACLGroup", "setWriteAcl"};
-    static final String[] SET_READ_ACL = {"setReadAclGroup", "setReadACLGroup", "setReadAcl"};
-    static final String[] SET_LIST_ACL = {"setBrowseAclGroup", "setBrowseACLGroup", "setListAclGroup"};
-    static final String[] SET_EXECUTE_ACL = {"setAclGroup", "setACLGroup", "setExecuteAclGroup"};
+    static final String[] SAVE_USERS = {"save"};
+    // Group (UGClass): boolean hasMember(String), add(User) / add(String)
+    static final String[] GROUP_HAS_MEMBER = {"hasMember"};
+    static final String[] GROUP_ADD_MEMBER = {"add"};
+    // ACLManager (static): ACLGroup getGroup(String), ACLGroup addGroup(String, Group[], Group[]), boolean save()
+    static final String[] GET_ACL = {"getGroup"};
+    static final String[] ADD_ACL = {"addGroup"};
+    static final String[] SAVE_ACLS = {"save"};
+    // ACLManager (static) per-node ACLs: String set*(String nodeName, String aclName); null = inherited
+    static final String[] SET_WRITE_ACL = {"setWriteAclGroup"};
+    static final String[] SET_READ_ACL = {"setReadAclGroup"};
+    static final String[] SET_LIST_ACL = {"setBrowseAclGroup"};
+    static final String[] SET_EXECUTE_ACL = {"setAclGroup"};
+    // set*AclGroup only change memory: these persist each map to <IS config dir>/<file>
+    static final String[][] SAVE_MAPS = {
+        {"saveWriteAcl", "aclwrite.cnf"},
+        {"saveReadAcl", "aclread.cnf"},
+        {"saveBrowseAcl", "acllist.cnf"},
+        {"saveAclMap", "aclmap_sm.cnf"},
+    };
     static final String EXEC_MARKER = ".execute-acls-applied";
 
     /** Execute ACLs of the admin services (briefing, section 4.4). */
@@ -115,6 +130,7 @@ public final class Governance {
                 ok &= setAcl(SET_LIST_ACL, node, readAcl, "List", r);
             }
         }
+        saveAclMaps(r);
         if (ok) {
             writeMarker(Packages.version(ServerEnv.PACKAGE_NAME), r);
         }
@@ -138,6 +154,7 @@ public final class Governance {
         for (String[] e : EXECUTE_ACLS) {
             ok &= setAcl(SET_EXECUTE_ACL, e[0], e[1], "Execute", r);
         }
+        saveAclMaps(r);
         if (ok) {
             writeFile(marker, version, r);
         } else {
@@ -152,6 +169,7 @@ public final class Governance {
         for (String node : protectedNodes()) {
             setAcl(SET_WRITE_ACL, node, null, "Write", r);
         }
+        saveAclMaps(r);
         File marker = markerFile();
         if (marker.isFile() && !marker.delete()) {
             r.warnings.add("Could not delete " + marker);
@@ -167,6 +185,7 @@ public final class Governance {
         Object group = Reflect.call(um, GET_GROUP, GROUP);
         if (group == null) {
             Reflect.call(um, ADD_GROUP, GROUP);
+            Reflect.call(um, SAVE_USERS);
             r.actions.add("Created group " + GROUP);
         }
     }
@@ -181,27 +200,15 @@ public final class Governance {
                 continue;
             }
             Object group = Reflect.call(um, GET_GROUP, GROUP);
-            if (isMember(group, u, user)) {
+            if (isMember(group, u)) {
                 continue;
             }
-            try {
-                Reflect.call(um, ADD_USER_TO_GROUP_STATIC, u, GROUP);
-            } catch (Reflect.NotFound e) {
-                try {
-                    Reflect.call(group, GROUP_ADD_MEMBER, user);
-                } catch (Reflect.NotFound e2) {
-                    Reflect.call(group, GROUP_ADD_MEMBER, u);
-                }
-            }
+            Reflect.call(group, GROUP_ADD_MEMBER, user);
             changed = true;
             r.actions.add("Added user " + u + " to group " + GROUP);
         }
         if (changed) {
-            try {
-                Reflect.call(um, SAVE_GROUPS);
-            } catch (Reflect.NotFound ignore) {
-                // changes are persisted by the add call on this version
-            }
+            Reflect.call(um, SAVE_USERS);
         }
         if (users.isEmpty()) {
             ServerEnv.info("Group " + GROUP + " has no configured maintainers: base templates are read-only for everyone."
@@ -210,26 +217,44 @@ public final class Governance {
         }
     }
 
-    private static boolean isMember(Object group, String userName, Object user) {
-        for (Object arg : new Object[] {userName, user}) {
-            try {
-                Object v = Reflect.call(group, GROUP_HAS_MEMBER, arg);
-                if (v instanceof Boolean) {
-                    return (Boolean) v;
-                }
-            } catch (Exception ignore) {
-                // try next form
-            }
+    private static boolean isMember(Object group, String userName) {
+        try {
+            Object v = Reflect.call(group, GROUP_HAS_MEMBER, userName);
+            return v instanceof Boolean && (Boolean) v;
+        } catch (Exception e) {
+            return false;
         }
-        return false;
     }
 
     private static void ensureAcl(Report r) throws Exception {
         Class<?> am = Reflect.cls(ACL_MANAGER);
         Object acl = Reflect.call(am, GET_ACL, ACL);
         if (acl == null) {
-            Reflect.call(am, ADD_ACL, ACL, new String[] {GROUP}, new String[0]);
+            Class<?> groupClass = Reflect.cls(GROUP_CLASS);
+            Object group = Reflect.call(Reflect.cls(USER_MANAGER), GET_GROUP, GROUP);
+            Object allow = java.lang.reflect.Array.newInstance(groupClass, 1);
+            java.lang.reflect.Array.set(allow, 0, group);
+            Object deny = java.lang.reflect.Array.newInstance(groupClass, 0);
+            Reflect.call(am, ADD_ACL, ACL, allow, deny);
+            Reflect.call(am, SAVE_ACLS);
             r.actions.add("Created ACL " + ACL + " (allow: " + GROUP + ")");
+        }
+    }
+
+    /** Persists the node ACL maps (they are only changed in memory by set*AclGroup). */
+    static void saveAclMaps(Report r) {
+        try {
+            Object confDir = Reflect.call(Reflect.cls(SERVER), new String[] {"getConfDir"});
+            if (!(confDir instanceof File)) {
+                r.warnings.add("IS config directory not found; ACL changes are not persisted across restarts");
+                return;
+            }
+            Class<?> am = Reflect.cls(ACL_MANAGER);
+            for (String[] m : SAVE_MAPS) {
+                Reflect.call(am, new String[] {m[0]}, new File((File) confDir, m[1]));
+            }
+        } catch (Exception e) {
+            r.warnings.add("Could not persist ACL maps (changes may be lost on restart): " + e);
         }
     }
 

@@ -79,6 +79,7 @@ public class AdminServicesTest {
         };
         UserManager.reset();
         ACLManager.reset();
+        com.wm.app.b2b.server.Server.confDir = tmp.newFolder("config");
     }
 
     @After
@@ -237,12 +238,16 @@ public class AdminServicesTest {
         AdminServices.onStartup(IDataFactory.create());
         assertNotNull(UserManager.getGroup(Governance.GROUP));
         assertTrue(UserManager.getGroup(Governance.GROUP).members.isEmpty());
-        assertNotNull(ACLManager.getAclGroup(Governance.ACL));
+        assertNotNull(ACLManager.getGroup(Governance.ACL));
         assertEquals(Governance.ACL, ACLManager.WRITE.get("wfa.templates.core:tryCatchFinally"));
         assertEquals(Governance.ACL, ACLManager.WRITE.get("wfa.templates.admin"));
         assertEquals("Developers", ACLManager.EXECUTE.get("wfa.templates.admin:listTemplates"));
         assertEquals("Administrators", ACLManager.EXECUTE.get("wfa.templates.admin:applyGovernance"));
         assertTrue(Governance.markerFile().isFile());
+        assertTrue(ACLManager.SAVED.contains("aclwrite.cnf"));
+        assertTrue(ACLManager.SAVED.contains("aclmap_sm.cnf"));
+        assertTrue(ACLManager.SAVED.contains("acls.cnf"));
+        assertEquals(Governance.GROUP, ((com.wm.app.b2b.server.Group[]) ACLManager.ACLS.get(Governance.ACL))[0].getName());
 
         // Second startup: not reapplied (manual changes are kept)
         ACLManager.WRITE.remove("wfa.templates.core:tryCatchFinally");

@@ -156,6 +156,8 @@ Does the Flow editor offer native TRY/CATCH/FINALLY steps on both versions? If y
 
 ## Item 6 – Eclipse version of each Designer
 
+> **Known so far:** the local Designer (12.x) runs Eclipse **4.39** (2026-03) on Java 21; the plug-in and the diagnostics plug-in compile against its jars. The Tycho target stays on 2020-06 until the oldest supported Designer (10.15) is measured.
+
 From the diagnostics report (`org.eclipse.platform`). The oldest one becomes the Tycho target platform of the plugin (`designer-plugin/target-platform`).
 
 **Result:** A: ______  B: ______  → target platform: ______
@@ -171,6 +173,8 @@ From the diagnostics report (`org.eclipse.platform`). The oldest one becomes the
 5. With a user in `Administrators` but not in `FlowTemplateMaintainers`: can it save the template directly? (documents the limitation).
 6. Run `aclProbe` on `wfa.templates.core:tryCatchFinally` to record how ACLs are read back.
 7. Restart the IS and confirm governance is **not** reapplied (marker `config/.governance-applied`), and that `applyGovernance` (`mode=apply` / `mode=remove`) works.
+
+> **Pre-check done offline (IS 12.x jars, 2026-12-06):** the API names used by `Governance.java` were confirmed with `javap`: `UserManager.getGroup/addGroup/getUser/save`, `Group.hasMember(String)/add(User)`, `ACLManager.getGroup(String)` (ACL lookup), `ACLManager.addGroup(String, Group[], Group[])`, `ACLManager.save()`, `setWriteAclGroup/setReadAclGroup/setBrowseAclGroup/setAclGroup(String node, String acl)`, and `save*Acl(File)` / `saveAclMap(File)` with `Server.getConfDir()` (the `set*` methods only change memory). Still to verify on a running server: behaviour, persistence after restart, and the same names on 10.15.
 
 **Result:**
 

@@ -50,7 +50,7 @@ public class IsClient {
         String path = "/invoke/" + fullServiceName.substring(0, idx) + "/" + fullServiceName.substring(idx + 1);
         HttpURLConnection http = null;
         try {
-            URL url = new URL(conn.baseUrl() + path);
+            URL url = java.net.URI.create(conn.baseUrl() + path).toURL();
             http = (HttpURLConnection) url.openConnection();
             if (http instanceof HttpsURLConnection) {
                 configureTls((HttpsURLConnection) http);

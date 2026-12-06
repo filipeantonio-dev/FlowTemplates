@@ -6,42 +6,38 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * TEST DOUBLE ONLY: in-memory stand-in for the IS UserManager, using the candidate method
- * names that Governance looks up by reflection. Lets unit tests exercise the governance flow.
+ * TEST DOUBLE ONLY: in-memory stand-in for com.wm.app.b2b.server.UserManager, with the same
+ * static method names Governance calls by reflection (confirmed against IS 12.x).
  */
 public class UserManager {
 
     public static final Map<String, Group> GROUPS = new HashMap<String, Group>();
     public static final Set<String> USERS = new LinkedHashSet<String>();
-
-    public static class Group {
-        public final Set<String> members = new LinkedHashSet<String>();
-
-        public void addMember(String user) {
-            members.add(user);
-        }
-
-        public boolean containsUser(String user) {
-            return members.contains(user);
-        }
-    }
+    public static int saves;
 
     public static Group getGroup(String name) {
         return GROUPS.get(name);
     }
 
     public static Group addGroup(String name) {
-        Group g = new Group();
+        Group g = new Group(name);
         GROUPS.put(name, g);
         return g;
     }
 
-    public static Object getUser(String name) {
+    /** The real method returns a User; the double returns the name, accepted by Group.add(String). */
+    public static String getUser(String name) {
         return USERS.contains(name) ? name : null;
+    }
+
+    public static boolean save() {
+        saves++;
+        return true;
     }
 
     public static void reset() {
         GROUPS.clear();
         USERS.clear();
+        saves = 0;
     }
 }
