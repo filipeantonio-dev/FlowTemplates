@@ -3,7 +3,7 @@
 <Values version="2.0">
   <value name="enabled">yes</value>
   <value name="system_package">no</value>
-  <value name="version">1.1.4</value>
+  <value name="version">1.1.5</value>
   <value name="build">1</value>
   <value name="description">{fa} WfaFlowTemplates - Flow Service templates and Designer plugin back-end. https://github.com/filipeantonio-dev/FlowTemplates</value>
   <value name="listACL">Default</value>

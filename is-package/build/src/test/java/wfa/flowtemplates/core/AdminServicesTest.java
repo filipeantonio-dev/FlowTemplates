@@ -104,7 +104,7 @@ public class AdminServicesTest {
         IData p = IDataFactory.create();
         AdminServices.getInfo(p);
         assertEquals("true", s(p, "success"));
-        assertEquals("1.1.4", s(p, "packageVersion"));
+        assertEquals("1.1.5", s(p, "packageVersion"));
         assertEquals("2", s(p, "apiVersion"));
         assertEquals("file", s(p, "cloneStrategy"));
     }
