@@ -5,7 +5,7 @@
   <value name="system_package">no</value>
   <value name="version">1.1.4</value>
   <value name="build">1</value>
-  <value name="description">{fa} WfaFlowTemplates - Flow Service templates and Designer plugin back-end. https://github.com/filipeantonio-dev/WfaFlowTemplates</value>
+  <value name="description">{fa} WfaFlowTemplates - Flow Service templates and Designer plugin back-end. https://github.com/filipeantonio-dev/FlowTemplates</value>
   <value name="listACL">Default</value>
   <value name="webappLoad">yes</value>
   <record name="requires" javaclass="com.wm.util.Values">

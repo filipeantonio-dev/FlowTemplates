@@ -62,5 +62,5 @@ public final class ErrorMessages {
             + "2. Copy it to <IS instance>/replicate/inbound/.\n"
             + "3. IS Admin > Packages > Management > Install Inbound Releases > select it > Install.\n"
             + "4. Make sure your user is in the Developers group.\n\n"
-            + "https://github.com/filipeantonio-dev/WfaFlowTemplates";
+            + "https://github.com/filipeantonio-dev/FlowTemplates";
 }

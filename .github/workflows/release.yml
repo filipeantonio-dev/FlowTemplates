@@ -5,8 +5,8 @@ name: release
 #   io.github.filipeantonio.wfa.flowtemplates.repository.zip Designer update site (Help > Install New Software > Archive)
 #   SHA256SUMS.txt
 # and to publish the Designer update site on GitHub Pages (branch gh-pages):
-#   https://filipeantonio-dev.github.io/WfaFlowTemplates/update/            latest version
-#   https://filipeantonio-dev.github.io/WfaFlowTemplates/releases/<version>/ every version
+#   https://filipeantonio-dev.github.io/FlowTemplates/update/            latest version
+#   https://filipeantonio-dev.github.io/FlowTemplates/releases/<version>/ every version
 # One-time setup: Settings > Pages > Build and deployment > Deploy from a branch > gh-pages / (root).
 on:
   push:
@@ -19,15 +19,15 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
           cache: maven
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -73,8 +73,8 @@ jobs:
           <h1>Flow Templates ${VERSION}</h1>
           <p>This is an Eclipse p2 update site for the {fa} WfaFlowTemplates Designer plug-in.</p>
           <p>In webMethods Designer: <b>Help &gt; Install New Software... &gt; Add...</b> and use this URL:</p>
-          <pre>https://filipeantonio-dev.github.io/WfaFlowTemplates/update/</pre>
-          <p><a href="https://github.com/filipeantonio-dev/WfaFlowTemplates">Project on GitHub</a></p>
+          <pre>https://filipeantonio-dev.github.io/FlowTemplates/update/</pre>
+          <p><a href="https://github.com/filipeantonio-dev/FlowTemplates">Project on GitHub</a></p>
           </body></html>
           EOF
           sed -i 's/^          //' site/index.html

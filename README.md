@@ -44,7 +44,7 @@ All admin services return `success`, `errorCode`, `message` and `warnings`. Busi
 
 ### IS package
 
-1. Download `WfaFlowTemplates.zip` from [Releases](https://github.com/filipeantonio-dev/WfaFlowTemplates/releases) (check it against `SHA256SUMS.txt`).
+1. Download `WfaFlowTemplates.zip` from [Releases](https://github.com/filipeantonio-dev/FlowTemplates/releases) (check it against `SHA256SUMS.txt`).
 2. Copy it to `<IS instance>/replicate/inbound/`.
 3. IS Admin → **Packages → Management → Install Inbound Releases** → select it → Install.
 4. Check the Server Log for lines starting with `[WfaFlowTemplates]`.
@@ -56,12 +56,12 @@ The ZIP has the package content at its root (`manifest.v3`, `ns/`, `code/`, …)
 **From the update site (recommended)**
 
 1. Designer → **Help → Install New Software… → Add…**
-   Name `Flow Templates`, Location `https://filipeantonio-dev.github.io/WfaFlowTemplates/update/`.
+   Name `Flow Templates`, Location `https://filipeantonio-dev.github.io/FlowTemplates/update/`.
 2. Select **{fa} WfaFlowTemplates**, untick *Contact all update sites during install*, **Next → Next**, accept the licence, **Finish**.
 3. The plug-in is not signed: choose **Install anyway**, then restart Designer.
 4. New versions: **Help → Check for Updates**.
 
-Offline: download `io.github.filipeantonio.wfa.flowtemplates.repository.zip` from [Releases](https://github.com/filipeantonio-dev/WfaFlowTemplates/releases) and use **Add… → Archive…** instead of the URL. The update site is registered automatically, so *Check for Updates* works afterwards too.
+Offline: download `io.github.filipeantonio.wfa.flowtemplates.repository.zip` from [Releases](https://github.com/filipeantonio-dev/FlowTemplates/releases) and use **Add… → Archive…** instead of the URL. The update site is registered automatically, so *Check for Updates* works afterwards too.
 
 ### First use
 
