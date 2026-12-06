@@ -125,15 +125,6 @@ public final class ConnectionProfiles {
         save(all);
     }
 
-    public static String customPackages() {
-        return Activator.getDefault().getPreferenceStore().getString(PreferenceConstants.CUSTOM_PACKAGES).trim();
-    }
-
-    public static String customRoot() {
-        String r = Activator.getDefault().getPreferenceStore().getString(PreferenceConstants.CUSTOM_ROOT).trim();
-        return r.isEmpty() ? PreferenceConstants.DEFAULT_CUSTOM_ROOT : r;
-    }
-
     private static String readPassword(String id) {
         if (id == null || id.isEmpty()) {
             return "";

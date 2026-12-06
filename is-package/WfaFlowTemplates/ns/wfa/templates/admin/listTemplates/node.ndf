@@ -26,10 +26,10 @@
         <record javaclass="com.wm.util.Values">
           <value name="node_type">unknown</value>
           <value name="is_public">false</value>
-          <value name="field_name">customPackages</value>
+          <value name="field_name">templatePackages</value>
           <value name="field_type">string</value>
           <value name="field_dim">0</value>
-          <value name="field_opt">true</value>
+          <value name="field_opt">false</value>
           <value name="nillable">true</value>
           <value name="form_qualified">false</value>
           <value name="is_global">false</value>
@@ -38,7 +38,7 @@
         <record javaclass="com.wm.util.Values">
           <value name="node_type">unknown</value>
           <value name="is_public">false</value>
-          <value name="field_name">customRootNamespace</value>
+          <value name="field_name">templateRoot</value>
           <value name="field_type">string</value>
           <value name="field_dim">0</value>
           <value name="field_opt">true</value>
@@ -298,7 +298,7 @@
       <value name="modifiable">true</value>
     </record>
   </record>
-  <value name="node_comment">Lists base templates (wfa.templates.*) and, optionally, custom templates from customer packages, with their top-level input/output signature.</value>
+  <value name="node_comment">Lists the templates of the given template package(s) below the template root namespace, with their top-level input/output signature and folder path (category).</value>
   <value name="node_type">service</value>
   <value name="node_subtype">unknown</value>
   <value name="node_nsName">wfa.templates.admin:listTemplates</value>

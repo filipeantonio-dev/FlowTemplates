@@ -32,12 +32,14 @@ TEMPLATES_SPEC = ROOT / "tools" / "templates.json"
 
 # Comments (shown in Designer and returned by listTemplates as "description").
 ADMIN_COMMENTS = {
-    "getInfo": "Returns package version, admin API version, IS version, active clone strategy and governance state. Used by the Designer plugin to detect the package.",
-    "listTemplates": "Lists base templates (wfa.templates.*) and, optionally, custom templates from customer packages, with their top-level input/output signature.",
-    "getTemplateSource": "Returns node.ndf and flow.xml of a listable template (used by the Designer plugin in Local Service Development mode).",
-    "instantiateTemplate": "Creates a new Flow service in a target package by cloning a template. Restrictive ACLs are not copied.",
-    "onStartup": "Startup service: logs the package version and applies the Write ACL governance when enabled. Never blocks package loading.",
-    "applyGovernance": "Applies (mode=apply) or removes (mode=remove) the FlowTemplateWriteACL Write ACL on the base templates. Administrators only.",
+    "getInfo": "Returns package version, admin API version, IS version and clone strategy. Used by the Designer plugin to detect the package.",
+    "listTemplates": "Lists the templates of the given template package(s) below the template root namespace, with their top-level input/output signature and folder path (category).",
+    "getTemplateSource": "Returns node.ndf and flow.xml of a template (used by the Designer plugin in Local Service Development mode).",
+    "instantiateTemplate": "Creates a new Flow service in a target package by cloning a template. ACLs are not copied.",
+    "listPackages": "Lists enabled, non-Wm packages: candidates for the template package (setup wizard).",
+    "createTemplatePackage": "Creates an empty package for the customer's templates and activates it (setup wizard).",
+    "prepareTemplateRoot": "Creates the template root namespace folders in a template package when missing (setup wizard). Never creates services.",
+    "onStartup": "Startup service: logs the package version and sets the Execute ACLs of the admin services once per version. Never blocks package loading.",
 }
 
 SPIKE_COMMENTS = {
@@ -54,6 +56,12 @@ PACKAGES = [
      "java_source": Path("code/source/wfa/templates/admin.java"),
      "java_folder": "wfa.templates.admin",
      "comments": ADMIN_COMMENTS,
+     "templates": None},
+    {"name": "WfaFlowTemplatesExamples",
+     "dir": ROOT / "examples" / "WfaFlowTemplatesExamples",
+     "java_source": None,
+     "java_folder": None,
+     "comments": {},
      "templates": TEMPLATES_SPEC},
     {"name": "WfaFlowTemplatesSpike",
      "dir": ROOT / "spike" / "is-package" / "WfaFlowTemplatesSpike",
@@ -211,11 +219,12 @@ def generate(pkg, out_dir):
     name = pkg["name"]
 
     # Java services
-    java_source = pkg["dir"] / pkg["java_source"]
-    src = java_source.read_text(encoding="utf-8")
-    services = BLOCK.findall(src)
-    if not services:
-        sys.exit("No IS-START blocks found in " + str(java_source))
+    services = []
+    if pkg["java_source"]:
+        java_source = pkg["dir"] / pkg["java_source"]
+        services = BLOCK.findall(java_source.read_text(encoding="utf-8"))
+        if not services:
+            sys.exit("No IS-START blocks found in " + str(java_source))
     for svc, block in services:
         lines = block.split("\n")
         body_lines = [l for l in lines if not SIG_LINE.match(l) and "@sigtype" not in l]

@@ -10,7 +10,9 @@ import org.eclipse.ui.dialogs.PreferencesUtil;
 import io.github.filipeantonio.wfa.flowtemplates.Activator;
 import io.github.filipeantonio.wfa.flowtemplates.core.AdminException;
 import io.github.filipeantonio.wfa.flowtemplates.core.ErrorMessages;
+import io.github.filipeantonio.wfa.flowtemplates.core.IsClient;
 import io.github.filipeantonio.wfa.flowtemplates.core.IsClientException;
+import io.github.filipeantonio.wfa.flowtemplates.core.IsInvoker;
 import io.github.filipeantonio.wfa.flowtemplates.core.IsConnection;
 import io.github.filipeantonio.wfa.flowtemplates.prefs.ConnectionProfiles;
 import io.github.filipeantonio.wfa.flowtemplates.prefs.PreferenceConstants;
@@ -18,7 +20,7 @@ import io.github.filipeantonio.wfa.flowtemplates.prefs.PreferenceConstants;
 /** UI helpers. All methods must be called on the UI thread unless stated otherwise. */
 public final class Ui {
 
-    public static final String TITLE = "WfaFlowTemplates";
+    public static final String TITLE = "Flow Templates";
 
     private Ui() {
     }
@@ -54,8 +56,9 @@ public final class Ui {
      * Shows an error with the relevant follow-up actions: open preferences, installation
      * instructions, or pin an untrusted self-signed certificate.
      */
-    public static void showError(Exception e, IsConnection conn) {
-        String server = conn == null ? "the Integration Server" : conn.describe();
+    public static void showError(Exception e, IsInvoker inv) {
+        IsConnection conn = inv instanceof IsClient ? ((IsClient) inv).getConnection() : null;
+        String server = inv == null ? "the Integration Server" : inv.describe();
         if (e instanceof IsClientException) {
             IsClientException ce = (IsClientException) e;
             String text = ErrorMessages.forTransport(ce, server);
@@ -69,14 +72,14 @@ public final class Ui {
                             MessageDialog.openInformation(shell(), TITLE, "Certificate pinned. Open the menu again.");
                         }
                     } else {
-                        choice(text + "\n\nTo use a self-signed certificate, enable it in the connection profile.", false);
+                        choice(text + "\n\nTo use a self-signed certificate, enable it in the connection profile.", false, inv);
                     }
                     return;
                 case PACKAGE_NOT_INSTALLED:
-                    choice(text + "\n\n" + ErrorMessages.INSTALL_INSTRUCTIONS, true);
+                    choice(text + "\n\n" + ErrorMessages.INSTALL_INSTRUCTIONS, true, inv);
                     return;
                 default:
-                    choice(text, false);
+                    choice(text, false, inv);
                     return;
             }
         }
@@ -85,7 +88,7 @@ public final class Ui {
             return;
         }
         if (e instanceof IncompatibleServerException) {
-            choice(e.getMessage() + "\n\n" + ErrorMessages.INSTALL_INSTRUCTIONS, true);
+            choice(e.getMessage(), true, inv);
             return;
         }
         Activator.error("Unexpected error", e);
@@ -93,17 +96,13 @@ public final class Ui {
     }
 
     /**
-     * Error dialog with "Open Preferences" and, when the package is missing, "Save package ZIP".
+     * Error dialog with "Open Preferences" and, when the package is missing/outdated, "Set up...".
      */
-    private static void choice(String text, boolean install) {
-        String[] buttons = install ? new String[] {"Open Preferences", "Save package ZIP...", "Close"}
-                : new String[] {"Open Preferences", "Close"};
-        MessageDialog d = new MessageDialog(shell(), TITLE, null, text, MessageDialog.ERROR, buttons, buttons.length - 1);
-        int r = d.open();
-        if (r == 0) {
+    private static void choice(String text, boolean install, IsInvoker inv) {
+        String[] buttons = {"Open Preferences", "Close"};
+        MessageDialog d = new MessageDialog(shell(), TITLE, null, text, MessageDialog.ERROR, buttons, 1);
+        if (d.open() == 0) {
             openPreferences();
-        } else if (install && r == 1) {
-            io.github.filipeantonio.wfa.flowtemplates.prefs.FlowTemplatesPreferencePage.saveEmbeddedPackage(shell());
         }
     }
 }

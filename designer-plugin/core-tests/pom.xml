@@ -11,7 +11,7 @@
 
   <groupId>io.github.filipeantonio.wfa</groupId>
   <artifactId>wfa-flowtemplates-core-tests</artifactId>
-  <version>1.0.0-SNAPSHOT</version>
+  <version>1.1.4-SNAPSHOT</version>
   <packaging>jar</packaging>
 
   <properties>
@@ -50,6 +50,7 @@
         <configuration>
           <systemPropertyVariables>
             <wfa.packageDir>${project.basedir}/../../is-package/WfaFlowTemplates</wfa.packageDir>
+            <wfa.examplesDir>${project.basedir}/../../examples/WfaFlowTemplatesExamples</wfa.examplesDir>
           </systemPropertyVariables>
         </configuration>
       </plugin>

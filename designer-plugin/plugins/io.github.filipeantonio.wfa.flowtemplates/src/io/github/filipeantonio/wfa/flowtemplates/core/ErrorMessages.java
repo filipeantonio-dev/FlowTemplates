@@ -19,6 +19,8 @@ public final class ErrorMessages {
             case "TARGET_PACKAGE_NOT_FOUND": base = "The target package does not exist on the server."; break;
             case "PACKAGE_DISABLED": base = "The target package is disabled."; break;
             case "CLONE_FAILED": base = "The server could not create the service."; break;
+            case "PACKAGE_EXISTS": base = "A package with that name already exists."; break;
+            case "PACKAGE_CREATE_FAILED": base = "The server could not create the package."; break;
             case "UNSUPPORTED_VERSION": base = "This operation is not supported by the server's version."; break;
             case "INTERNAL_ERROR": base = "Unexpected server error. See the Integration Server log ([WfaFlowTemplates])."; break;
             default: base = "The server returned an error.";
@@ -29,7 +31,7 @@ public final class ErrorMessages {
     public static String forTransport(IsClientException e, String serverLabel) {
         switch (e.getKind()) {
             case UNREACHABLE:
-                return "Cannot reach " + serverLabel + ".\n\nCheck the host, port and protocol in the WfaFlowTemplates preferences.\n\n" + e.getMessage();
+                return "Cannot reach " + serverLabel + ".\n\nCheck that Designer is connected to the server (or the connection settings in Preferences > Flow Templates).\n\n" + e.getMessage();
             case SSL_UNTRUSTED:
                 return "The HTTPS certificate of " + serverLabel + " is not trusted.\n\nSHA-256: " + e.getFingerprint();
             case SSL_FINGERPRINT_CHANGED:
@@ -53,8 +55,10 @@ public final class ErrorMessages {
 
     /** Manual installation instructions shown when the package is missing. */
     public static final String INSTALL_INSTRUCTIONS =
-            "To install WfaFlowTemplates on the Integration Server:\n\n"
-            + "1. Get WfaFlowTemplates.zip (Preferences > WfaFlowTemplates > Save embedded package, or GitHub Releases).\n"
+            "The plug-in installs WfaFlowTemplates on an Integration Server running on this computer:\n"
+            + "Flow Templates > Set up Flow Templates... > Install.\n\n"
+            + "For a remote server:\n"
+            + "1. Save the package ZIP (Preferences > Flow Templates > Save package ZIP...).\n"
             + "2. Copy it to <IS instance>/replicate/inbound/.\n"
             + "3. IS Admin > Packages > Management > Install Inbound Releases > select it > Install.\n"
             + "4. Make sure your user is in the Developers group.\n\n"

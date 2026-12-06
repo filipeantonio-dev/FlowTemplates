@@ -4,6 +4,10 @@ name: release
 #   WfaFlowTemplates.zip                                     IS package (Install Inbound Releases)
 #   io.github.filipeantonio.wfa.flowtemplates.repository.zip Designer update site (Help > Install New Software > Archive)
 #   SHA256SUMS.txt
+# and to publish the Designer update site on GitHub Pages (branch gh-pages):
+#   https://filipeantonio-dev.github.io/WfaFlowTemplates/update/            latest version
+#   https://filipeantonio-dev.github.io/WfaFlowTemplates/releases/<version>/ every version
+# One-time setup: Settings > Pages > Build and deployment > Deploy from a branch > gh-pages / (root).
 on:
   push:
     tags: ["v*"]
@@ -56,3 +60,39 @@ jobs:
             dist/io.github.filipeantonio.wfa.flowtemplates.repository.zip
             dist/SHA256SUMS.txt
           generate_release_notes: true
+
+      - name: Prepare update site
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p site
+          cp -r designer-plugin/repository/target/repository/. site/
+          cat > site/index.html <<EOF
+          <!DOCTYPE html>
+          <html lang="en"><head><meta charset="utf-8"><title>Flow Templates update site</title></head>
+          <body style="font-family:sans-serif;max-width:640px;margin:40px auto">
+          <h1>Flow Templates ${VERSION}</h1>
+          <p>This is an Eclipse p2 update site for the {fa} WfaFlowTemplates Designer plug-in.</p>
+          <p>In webMethods Designer: <b>Help &gt; Install New Software... &gt; Add...</b> and use this URL:</p>
+          <pre>https://filipeantonio-dev.github.io/WfaFlowTemplates/update/</pre>
+          <p><a href="https://github.com/filipeantonio-dev/WfaFlowTemplates">Project on GitHub</a></p>
+          </body></html>
+          EOF
+          sed -i 's/^          //' site/index.html
+
+      - name: Publish update site (latest)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: site
+          destination_dir: update
+          keep_files: false
+          commit_message: "Update site ${{ github.ref_name }}"
+
+      - name: Publish update site (this version)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: site
+          destination_dir: releases/${{ github.ref_name }}
+          keep_files: true
+          commit_message: "Update site ${{ github.ref_name }} (versioned)"

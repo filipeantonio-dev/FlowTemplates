@@ -47,7 +47,7 @@ public final class LocalServiceWriter {
                 if (!dir.isDirectory()) {
                     mkdir(dir, created);
                 }
-                if (!ndf.isFile()) {
+                if (!ndf.isFile() && !new File(dir, "node.idf").isFile()) {
                     Files.write(ndf.toPath(), NodeTransformer.folderNdf(folder.toString(), targetPackage));
                     created.add(ndf);
                 }
@@ -59,7 +59,7 @@ public final class LocalServiceWriter {
             mkdir(svc, created);
             byte[] ndf;
             try {
-                ndf = NodeTransformer.transformServiceNdf(source.nodeNdf.getBytes(StandardCharsets.UTF_8),
+                ndf = source.flowSource != null ? source.nodeNdf.getBytes(StandardCharsets.UTF_8) : NodeTransformer.transformServiceNdf(source.nodeNdf.getBytes(StandardCharsets.UTF_8),
                         template.getSourcePackage(), template.getTemplateService(), targetPackage, targetService, comment);
             } catch (Exception e) {
                 throw new IOException("Could not transform node.ndf: " + e, e);
@@ -70,6 +70,11 @@ public final class LocalServiceWriter {
             File flow = new File(svc, "flow.xml");
             Files.write(flow.toPath(), source.flowXml.getBytes(StandardCharsets.UTF_8));
             created.add(flow);
+            if (source.flowSource != null) {
+                File src = new File(svc, FlowSource.FILE);
+                Files.write(src.toPath(), FlowSource.rename(source.flowSource, targetService).getBytes(StandardCharsets.UTF_8));
+                created.add(src);
+            }
             return created;
         } catch (IOException | RuntimeException e) {
             for (int i = created.size() - 1; i >= 0; i--) {

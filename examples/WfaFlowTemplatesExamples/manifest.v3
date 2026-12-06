@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Values version="2.0">
+  <value name="enabled">yes</value>
+  <value name="system_package">no</value>
+  <value name="version">1.1.4</value>
+  <value name="description">{fa} WfaFlowTemplates - example Flow Service templates (optional, reference only). Use it as a template package with root namespace 'templates', or copy the services you like into your own template package.</value>
+  <value name="listACL">Default</value>
+  <value name="webappLoad">yes</value>
+  <record name="requires" javaclass="com.wm.util.Values">
+  </record>
+  <record name="startup_services" javaclass="com.wm.util.Values">
+  </record>
+  <record name="shutdown_services" javaclass="com.wm.util.Values">
+  </record>
+  <record name="replication_services" javaclass="com.wm.util.Values">
+  </record>
+</Values>

@@ -50,6 +50,18 @@
         <record javaclass="com.wm.util.Values">
           <value name="node_type">unknown</value>
           <value name="is_public">false</value>
+          <value name="field_name">templateRoot</value>
+          <value name="field_type">string</value>
+          <value name="field_dim">0</value>
+          <value name="field_opt">true</value>
+          <value name="nillable">true</value>
+          <value name="form_qualified">false</value>
+          <value name="is_global">false</value>
+          <value name="modifiable">true</value>
+        </record>
+        <record javaclass="com.wm.util.Values">
+          <value name="node_type">unknown</value>
+          <value name="is_public">false</value>
           <value name="field_name">targetPackage</value>
           <value name="field_type">string</value>
           <value name="field_dim">0</value>
@@ -172,7 +184,7 @@
       <value name="modifiable">true</value>
     </record>
   </record>
-  <value name="node_comment">Creates a new Flow service in a target package by cloning a template. Restrictive ACLs are not copied.</value>
+  <value name="node_comment">Creates a new Flow service in a target package by cloning a template. ACLs are not copied.</value>
   <value name="node_type">service</value>
   <value name="node_subtype">unknown</value>
   <value name="node_nsName">wfa.templates.admin:instantiateTemplate</value>

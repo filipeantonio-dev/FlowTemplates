@@ -27,12 +27,11 @@ import org.eclipse.swt.widgets.Text;
 import io.github.filipeantonio.wfa.flowtemplates.Activator;
 import io.github.filipeantonio.wfa.flowtemplates.core.AdminApi;
 import io.github.filipeantonio.wfa.flowtemplates.core.FieldInfo;
-import io.github.filipeantonio.wfa.flowtemplates.core.IsClient;
-import io.github.filipeantonio.wfa.flowtemplates.core.IsConnection;
+import io.github.filipeantonio.wfa.flowtemplates.core.IsInvoker;
 import io.github.filipeantonio.wfa.flowtemplates.core.LocalServiceWriter;
 import io.github.filipeantonio.wfa.flowtemplates.core.NameRules;
 import io.github.filipeantonio.wfa.flowtemplates.core.TemplateInfo;
-import io.github.filipeantonio.wfa.flowtemplates.prefs.ConnectionProfiles;
+import io.github.filipeantonio.wfa.flowtemplates.prefs.Settings;
 
 /**
  * Shows a template (origin, description, signature) and asks for the new service name.
@@ -42,7 +41,7 @@ public class CreateServiceDialog extends TitleAreaDialog {
 
     private final TemplateInfo template;
     private final SelectionContext ctx;
-    private final IsConnection conn;
+    private final IsInvoker inv;
 
     private Text folder;
     private Text name;
@@ -51,20 +50,20 @@ public class CreateServiceDialog extends TitleAreaDialog {
     private String nameValue;
     private String commentValue;
 
-    public CreateServiceDialog(Shell parent, TemplateInfo template, SelectionContext ctx, IsConnection conn) {
+    public CreateServiceDialog(Shell parent, TemplateInfo template, SelectionContext ctx, IsInvoker inv) {
         super(parent);
         this.template = template;
         this.ctx = ctx;
-        this.conn = conn;
+        this.inv = inv;
         setShellStyle(getShellStyle() | SWT.RESIZE);
     }
 
     /** Entry point from the menu (UI thread). */
-    public static void openAndCreate(TemplateInfo t, SelectionContext ctx, IsConnection conn) {
-        CreateServiceDialog d = new CreateServiceDialog(Ui.shell(), t, ctx, conn);
+    public static void openAndCreate(TemplateInfo t, SelectionContext ctx, IsInvoker inv) {
+        CreateServiceDialog d = new CreateServiceDialog(Ui.shell(), t, ctx, inv);
         if (d.open() == OK) {
             String target = d.folderValue + ":" + d.nameValue;
-            createInBackground(t, ctx, conn, target, d.commentValue);
+            createInBackground(t, ctx, inv, target, d.commentValue);
         }
     }
 
@@ -100,7 +99,7 @@ public class CreateServiceDialog extends TitleAreaDialog {
         signature(sig, "Inputs", template.getInputs());
         signature(sig, "Outputs", template.getOutputs());
 
-        readOnly(c, "Server:", ctx.isLocalDev() ? "Local Service Development (workspace)" : conn.describe());
+        readOnly(c, "Server:", ctx.isLocalDev() ? "Local Service Development (workspace)" : inv.describe());
         readOnly(c, "Target package:", ctx.getPackageName());
 
         new Label(c, SWT.NONE).setText("Folder:");
@@ -189,15 +188,15 @@ public class CreateServiceDialog extends TitleAreaDialog {
 
     // ------------------------------------------------------------- creation
 
-    static void createInBackground(TemplateInfo t, SelectionContext ctx, IsConnection conn, String target,
+    static void createInBackground(TemplateInfo t, SelectionContext ctx, IsInvoker inv, String target,
             String comment) {
         Job job = new Job("Creating " + target + " from " + t.getName()) {
             @Override
             protected IStatus run(IProgressMonitor monitor) {
                 try {
-                    AdminApi api = new AdminApi(new IsClient(conn));
+                    AdminApi api = new AdminApi(inv);
                     if (ctx.isLocalDev()) {
-                        AdminApi.TemplateSource src = api.getTemplateSource(t, ConnectionProfiles.customRoot());
+                        AdminApi.TemplateSource src = api.getTemplateSource(t, Settings.templateRoot());
                         File ns = ctx.getNsDir().getLocation().toFile();
                         LocalServiceWriter.write(ns, t, src, ctx.getPackageName(), target, comment);
                         ctx.getNsDir().refreshLocal(IResource.DEPTH_INFINITE, monitor);
@@ -205,12 +204,12 @@ public class CreateServiceDialog extends TitleAreaDialog {
                                 + " in the workspace (package " + ctx.getPackageName()
                                 + ").\n\nIt is now part of your Local Service Development project; commit it with your changes."));
                     } else {
-                        AdminApi.Created created = api.instantiateTemplate(t, ctx.getPackageName(), target, comment);
+                        AdminApi.Created created = api.instantiateTemplate(t, Settings.templateRoot(), ctx.getPackageName(), target, comment);
                         Ui.async(() -> afterRemoteCreate(created, ctx));
                     }
                     Activator.info("Created " + target + " from " + t.getTemplateService() + " (" + ctx + ")");
                 } catch (Exception e) {
-                    Ui.async(() -> Ui.showError(e, conn));
+                    Ui.async(() -> Ui.showError(e, inv));
                 }
                 return Status.OK_STATUS;
             }
@@ -220,19 +219,11 @@ public class CreateServiceDialog extends TitleAreaDialog {
     }
 
     private static void afterRemoteCreate(AdminApi.Created created, SelectionContext ctx) {
-        boolean refreshed = DesignerBridge.refresh(ctx.getNode());
-        StringBuilder msg = new StringBuilder("Created " + created.createdService + " in package " + ctx.getPackageName() + ".");
-        if (!refreshed) {
-            msg.append("\n\nRefresh the package in the Package Navigator to see it.");
-        }
+        // Refresh first (Navigator Refresh on the right-clicked node), then select the new service,
+        // retrying while the Navigator reloads its children in the background.
+        DesignerBridge.refreshAndReveal(ctx.getNode(), ctx.getPackageName(), ctx.getFolderPath(), created.createdService);
         if (!created.warnings.isEmpty()) {
-            msg.append("\n\nNotes:\n- ").append(String.join("\n- ", created.warnings));
-        }
-        MessageDialog.openInformation(Ui.shell(), Ui.TITLE, msg.toString());
-        if (refreshed) {
-            // refreshNode() reloads children lazily: select the new service a moment later.
-            org.eclipse.swt.widgets.Display.getDefault().timerExec(800,
-                    () -> DesignerBridge.reveal(ctx.getNode(), ctx.getFolderPath(), created.createdService));
+            Activator.info("Created " + created.createdService + ": " + String.join("; ", created.warnings));
         }
     }
 }

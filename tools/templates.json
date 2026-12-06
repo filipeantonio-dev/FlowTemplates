@@ -1,6 +1,6 @@
 {
-  "wfa.templates.core:tryCatchFinally": {
-    "comment": "Base error-handling structure: main (exit on DONE) > tryCatch (exit on SUCCESS) > try (exit on FAILURE) + catch (exit on DONE, pub.flow:getLastError), followed by finally (always runs). Put the business logic in the 'try' sequence and clean-up in 'finally'. Generates a correlationId when none is given. Note: a failure signaled by an EXIT step carries no exception details (getLastError is empty): errorMessage then gets a default text.",
+  "templates.core:tryCatchFinally": {
+    "comment": "EXAMPLE TEMPLATE (WfaFlowTemplatesExamples). Base error-handling structure: main (exit on DONE) > tryCatch (exit on SUCCESS) > try (exit on FAILURE) + catch (exit on DONE, pub.flow:getLastError), followed by finally (always runs). Put the business logic in the 'try' sequence and clean-up in 'finally'. Generates a correlationId when none is given. Note: a failure signaled by an EXIT step carries no exception details (getLastError is empty): errorMessage then gets a default text.",
     "inputs": [
       {
         "name": "inputData",
@@ -31,8 +31,8 @@
       }
     ]
   },
-  "wfa.templates.core:batchIterator": {
-    "comment": "Processes a list item by item with per-item error handling: a failing item is recorded in summary/failures and the loop continues. Business logic for one item goes in the 'processItem' sequence inside the LOOP.",
+  "templates.core:batchIterator": {
+    "comment": "EXAMPLE TEMPLATE (WfaFlowTemplatesExamples). Processes a list item by item with per-item error handling: a failing item is recorded in summary/failures and the loop continues. Business logic for one item goes in the 'processItem' sequence inside the LOOP.",
     "inputs": [
       {
         "name": "items",
@@ -99,8 +99,8 @@
       }
     ]
   },
-  "wfa.templates.api:restApiWrapper": {
-    "comment": "REST resource service: payload validation BEFORE the try block (HTTP 400 - a failed 'try' rolls back the pipeline), business logic in 'try', technical errors mapped to HTTP 500 in 'catch', error details in responseBody, HTTP status and Content-Type always set in 'finally'. Put pub.schema:validate in the 'validate' sequence.",
+  "templates.api:restApiWrapper": {
+    "comment": "EXAMPLE TEMPLATE (WfaFlowTemplatesExamples). REST resource service: payload validation BEFORE the try block (HTTP 400 - a failed 'try' rolls back the pipeline), business logic in 'try', technical errors mapped to HTTP 500 in 'catch', error details in responseBody, HTTP status and Content-Type always set in 'finally'. Put pub.schema:validate in the 'validate' sequence.",
     "inputs": [
       {
         "name": "requestBody",
@@ -141,8 +141,8 @@
       }
     ]
   },
-  "wfa.templates.messaging:publishableDocHandler": {
-    "comment": "Trigger handler for a publishable document: reads _env (uuid) for correlation, runs the business logic and separates transient errors (pub.flow:throwExceptionForRetry, requires retries configured on the trigger) from permanent errors (logged, ackStatus=REJECTED). Replace canonicalDoc with a reference to your publishable document type.",
+  "templates.messaging:publishableDocHandler": {
+    "comment": "EXAMPLE TEMPLATE (WfaFlowTemplatesExamples). Trigger handler for a publishable document: reads _env (uuid) for correlation, runs the business logic and separates transient errors (pub.flow:throwExceptionForRetry, requires retries configured on the trigger) from permanent errors (logged, ackStatus=REJECTED). Replace canonicalDoc with a reference to your publishable document type.",
     "inputs": [
       {
         "name": "canonicalDoc",

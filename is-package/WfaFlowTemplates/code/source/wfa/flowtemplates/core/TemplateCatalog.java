@@ -15,19 +15,16 @@ import com.wm.data.IData;
  * Discovers Flow Service templates by walking a package's {@code ns} directory.
  *
  * <ul>
- * <li>Base templates: package WfaFlowTemplates, root {@code wfa.templates}, excluding
- * {@code wfa.templates.admin}.</li>
- * <li>Custom templates: any number of customer packages, under a configurable root.</li>
+ * <li>Templates live in the customer's own template package(s), below a root namespace
+ * (e.g. {@code templates}). The folder path below the root is the menu category; it can be nested
+ * (e.g. {@code integration.rest}).</li>
  * </ul>
  * Only Flow services ({@code svc_type=flow}) are templates.
  */
 public final class TemplateCatalog {
 
-    public static final String SOURCE_BASE = "base";
-    public static final String SOURCE_CUSTOM = "custom";
-    public static final String ADMIN_FOLDER = NameRules.BASE_ROOT + ".admin";
-
-    private static final List<String> BASE_CATEGORY_ORDER = Arrays.asList("core", "api", "messaging");
+    public static final String SOURCE_PACKAGE = "package";
+    public static final String GENERAL_CATEGORY = "general";
 
     private TemplateCatalog() {
     }
@@ -51,9 +48,10 @@ public final class TemplateCatalog {
 
     /** A discovered template. */
     public static final class Template {
-        public String source;
+        public String source = SOURCE_PACKAGE;
         public String sourcePackage;
         public String templateService;
+        /** Folder path below the root ("core", "integration.rest"), or "general" for the root itself. */
         public String category;
         public String name;
         public String description;
@@ -84,23 +82,9 @@ public final class TemplateCatalog {
 
     // ------------------------------------------------------------- listing
 
-    public static List<Template> listBase() {
-        List<Template> list = scan(ServerEnv.PACKAGE_NAME, NameRules.BASE_ROOT, SOURCE_BASE);
-        Collections.sort(list, new Comparator<Template>() {
-            public int compare(Template a, Template b) {
-                int c = Integer.compare(categoryRank(a.category), categoryRank(b.category));
-                if (c != 0) {
-                    return c;
-                }
-                c = a.category.compareTo(b.category);
-                return c != 0 ? c : a.name.compareTo(b.name);
-            }
-        });
-        return list;
-    }
-
-    public static List<Template> listCustom(String packageName, String root) {
-        List<Template> list = scan(packageName, root, SOURCE_CUSTOM);
+    /** Templates of a template package below {@code root}, sorted by category then name. */
+    public static List<Template> list(String packageName, String root) {
+        List<Template> list = scan(packageName, root);
         Collections.sort(list, new Comparator<Template>() {
             public int compare(Template a, Template b) {
                 int c = a.category.compareTo(b.category);
@@ -110,24 +94,19 @@ public final class TemplateCatalog {
         return list;
     }
 
-    private static int categoryRank(String category) {
-        int i = BASE_CATEGORY_ORDER.indexOf(category);
-        return i < 0 ? BASE_CATEGORY_ORDER.size() : i;
-    }
 
     /** Walks {@code ns/<root>} of a package and returns all Flow services below it. */
-    static List<Template> scan(String packageName, String root, String source) {
+    static List<Template> scan(String packageName, String root) {
         List<Template> out = new ArrayList<Template>();
         File rootDir = Packages.nodeDir(packageName, root);
         if (!rootDir.isDirectory()) {
             return out;
         }
-        walk(packageName, root, rootDir, root, source, out);
+        walk(packageName, root, rootDir, root, out);
         return out;
     }
 
-    private static void walk(String pkg, String root, File dir, String folderName, String source,
-            List<Template> out) {
+    private static void walk(String pkg, String root, File dir, String folderName, List<Template> out) {
         File[] children = dir.listFiles();
         if (children == null) {
             return;
@@ -138,21 +117,19 @@ public final class TemplateCatalog {
                 continue;
             }
             File ndf = new File(child, "node.ndf");
+            boolean idf = new File(child, "node.idf").isFile();
             if (!ndf.isFile()) {
+                if (idf) { // Designer 12.1 folder
+                    walk(pkg, root, child, folderName + "." + child.getName(), out);
+                }
                 continue;
             }
             String svcType = Packages.serviceType(ndf);
             if (svcType == null) {
-                // A folder: recurse, but never into the admin folder of the base package.
-                String sub = folderName + "." + child.getName();
-                if (SOURCE_BASE.equals(source) && sub.equals(ADMIN_FOLDER)) {
-                    continue;
-                }
-                walk(pkg, root, child, sub, source, out);
+                walk(pkg, root, child, folderName + "." + child.getName(), out);
             } else if ("flow".equalsIgnoreCase(svcType)) {
                 Template t = read(pkg, folderName + ":" + child.getName(), child);
                 if (t != null) {
-                    t.source = source;
                     t.category = categoryOf(root, folderName);
                     out.add(t);
                 }
@@ -160,13 +137,9 @@ public final class TemplateCatalog {
         }
     }
 
-    private static String categoryOf(String root, String folder) {
-        if (folder.equals(root)) {
-            return "general";
-        }
-        String rest = folder.substring(root.length() + 1);
-        int dot = rest.indexOf('.');
-        return dot < 0 ? rest : rest.substring(0, dot);
+    /** Full folder path below the root; "general" for services directly in the root. */
+    static String categoryOf(String root, String folder) {
+        return folder.equals(root) ? GENERAL_CATEGORY : folder.substring(root.length() + 1);
     }
 
     /** Parses a service's node.ndf. Returns null if it is unreadable. */
@@ -239,24 +212,17 @@ public final class TemplateCatalog {
     // -------------------------------------------------------------- lookup
 
     /**
-     * Finds a template by service name. If {@code sourcePackage} is null, looks in the
-     * base package first and then in any package that owns the node.
+     * Finds a template by service name in its package (resolved from the namespace if
+     * {@code sourcePackage} is null). Nodes of WfaFlowTemplates itself are never templates.
      */
     public static Template find(String sourcePackage, String templateService) throws FlowTemplatesException {
-        String pkg = sourcePackage;
-        if (pkg == null) {
-            if (templateService.startsWith(NameRules.BASE_ROOT + ".") || templateService.startsWith(NameRules.BASE_ROOT + ":")) {
-                pkg = ServerEnv.PACKAGE_NAME;
-            } else {
-                pkg = Packages.findNodeOwner(templateService);
-            }
-        }
-        if (pkg == null || !Packages.exists(pkg)) {
+        if (templateService.startsWith(NameRules.BASE_ROOT + ".") || templateService.startsWith(NameRules.BASE_ROOT + ":")) {
             throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND,
-                    "Template " + templateService + " not found");
+                    templateService + " belongs to WfaFlowTemplates and is not a template");
         }
-        if (templateService.startsWith(ADMIN_FOLDER + ":") || templateService.startsWith(ADMIN_FOLDER + ".")) {
-            throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND, "Admin services are not templates");
+        String pkg = sourcePackage != null ? sourcePackage : Packages.findNodeOwner(templateService);
+        if (pkg == null || !Packages.exists(pkg)) {
+            throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND, "Template " + templateService + " not found");
         }
         File dir = Packages.nodeDir(pkg, templateService);
         File ndf = new File(dir, "node.ndf");
@@ -266,33 +232,28 @@ public final class TemplateCatalog {
         }
         Template t = read(pkg, templateService, dir);
         if (t == null) {
-            throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND,
-                    "Template " + templateService + " could not be read");
+            throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND, "Template " + templateService + " could not be read");
         }
-        t.source = ServerEnv.PACKAGE_NAME.equals(pkg) ? SOURCE_BASE : SOURCE_CUSTOM;
         return t;
     }
 
     /**
-     * Ensures that the given template would be listed by listTemplates: base templates
-     * always qualify; custom templates must be in an allowed, enabled, non-Wm package.
-     * Used by getTemplateSource so it can never be used to read arbitrary services.
+     * Ensures that the template comes from an acceptable template package and lies below the
+     * template root, so getTemplateSource/instantiateTemplate can never be used on arbitrary services.
      */
-    public static void assertListable(Template t, PackageConfig cfg) throws FlowTemplatesException {
-        if (SOURCE_BASE.equals(t.source)) {
-            if (!t.templateService.startsWith(NameRules.BASE_ROOT + ".")
-                    && !t.templateService.startsWith(NameRules.BASE_ROOT + ":")) {
-                throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND, "Not a base template");
-            }
-            return;
-        }
+    public static void assertListable(Template t, String root, PackageConfig cfg) throws FlowTemplatesException {
         String pkg = t.sourcePackage;
-        if (pkg.startsWith("Wm") || !Packages.isEnabled(pkg)) {
+        if (Packages.isReserved(pkg) || !Packages.isEnabled(pkg)) {
             throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND, "Package " + pkg + " is not a template package");
         }
-        List<String> allowed = cfg.allowedCustomPackages();
+        List<String> allowed = cfg.allowedTemplatePackages();
         if (!allowed.isEmpty() && !allowed.contains(pkg)) {
-            throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND, "Package " + pkg + " is not allowed by custom.allowedPackages");
+            throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND,
+                    "Package " + pkg + " is not allowed by templates.allowedPackages");
+        }
+        if (root != null && !t.templateService.startsWith(root + ".") && !t.templateService.startsWith(root + ":")) {
+            throw new FlowTemplatesException(ErrorCode.TEMPLATE_NOT_FOUND,
+                    t.templateService + " is not below the template root namespace " + root);
         }
     }
 }

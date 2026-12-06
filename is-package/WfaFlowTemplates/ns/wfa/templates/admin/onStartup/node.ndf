@@ -36,7 +36,7 @@
       <value name="modifiable">true</value>
     </record>
   </record>
-  <value name="node_comment">Startup service: logs the package version and applies the Write ACL governance when enabled. Never blocks package loading.</value>
+  <value name="node_comment">Startup service: logs the package version and sets the Execute ACLs of the admin services once per version. Never blocks package loading.</value>
   <value name="node_type">service</value>
   <value name="node_subtype">unknown</value>
   <value name="node_nsName">wfa.templates.admin:onStartup</value>

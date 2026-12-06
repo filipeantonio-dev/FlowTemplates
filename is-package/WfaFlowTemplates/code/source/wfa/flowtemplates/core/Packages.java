@@ -78,6 +78,32 @@ public final class Packages {
         return null;
     }
 
+    /**
+     * Services the Integration Server actually loaded for a package (wm.server.packages:packageInfo),
+     * or null when that cannot be determined. A service directory that is on disk but not in this list
+     * was rejected by the IS (invalid node.ndf).
+     */
+    public static java.util.Set<String> loadedServices(String pkg) {
+        try {
+            com.wm.data.IData out = ServerEnv.invoke("wm.server.packages:packageInfo", Pipeline.doc("package", pkg));
+            if (out == null) {
+                return null;
+            }
+            com.wm.data.IDataCursor c = out.getCursor();
+            try {
+                Object v = com.wm.data.IDataUtil.get(c, "services");
+                if (!(v instanceof String[])) {
+                    return null;
+                }
+                return new java.util.HashSet<String>(java.util.Arrays.asList((String[]) v));
+            } finally {
+                c.destroy();
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** First package that has a service (not a folder) at this folder path, or null. */
     public static String findServiceAtFolderPath(String folderPath) {
         String rel = folderPath.replace('.', '/');

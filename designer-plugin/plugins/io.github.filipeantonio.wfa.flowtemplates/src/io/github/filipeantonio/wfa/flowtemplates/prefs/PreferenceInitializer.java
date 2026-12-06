@@ -5,7 +5,7 @@ import org.eclipse.jface.preference.IPreferenceStore;
 
 import io.github.filipeantonio.wfa.flowtemplates.Activator;
 
-/** Defaults: no custom packages, root "templates", no profiles (a localhost one is created on first use). */
+/** Defaults: Designer session, no template package yet (setup wizard), root "templates", no profiles (a localhost one is created on first use). */
 public class PreferenceInitializer extends AbstractPreferenceInitializer {
 
     @Override
@@ -14,5 +14,7 @@ public class PreferenceInitializer extends AbstractPreferenceInitializer {
         store.setDefault(PreferenceConstants.PROFILES, "[]");
         store.setDefault(PreferenceConstants.CUSTOM_PACKAGES, "");
         store.setDefault(PreferenceConstants.CUSTOM_ROOT, PreferenceConstants.DEFAULT_CUSTOM_ROOT);
+        store.setDefault(PreferenceConstants.USE_DESIGNER_CONNECTION, true);
+        store.setDefault(PreferenceConstants.SETUP_OFFERED, false);
     }
 }

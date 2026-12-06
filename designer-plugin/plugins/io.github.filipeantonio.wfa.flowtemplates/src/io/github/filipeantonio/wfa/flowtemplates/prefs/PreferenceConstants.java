@@ -11,6 +11,12 @@ public final class PreferenceConstants {
     /** JSON array of connection profiles, without passwords. */
     public static final String PROFILES = "connectionProfiles";
 
+    /** Use the Designer's own session with the selected server (default true). */
+    public static final String USE_DESIGNER_CONNECTION = "useDesignerConnection";
+
+    /** The setup wizard was offered (shown automatically only once). */
+    public static final String SETUP_OFFERED = "setupOffered";
+
     /** Comma-separated customer template packages. */
     public static final String CUSTOM_PACKAGES = "customTemplatePackages";
 

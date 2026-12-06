@@ -29,6 +29,25 @@ public interface TemplateCloner {
     void cloneTemplate(TemplateCatalog.Template template, String targetPackage, String targetService,
             String comment, List<String> warnings) throws FlowTemplatesException;
 
+    /** One service to create in a batch. */
+    final class Request {
+        public final TemplateCatalog.Template template;
+        public final String targetService;
+        public final String comment;
+
+        public Request(TemplateCatalog.Template template, String targetService, String comment) {
+            this.template = template;
+            this.targetService = targetService;
+            this.comment = comment;
+        }
+    }
+
+    /**
+     * Creates several services in one target package with a single registration step
+     * (one package reload for the file strategy). All-or-nothing.
+     */
+    void cloneBatch(List<Request> requests, String targetPackage, List<String> warnings) throws FlowTemplatesException;
+
     /** Factory honouring {@code clone.strategy}. */
     final class Factory {
         private Factory() {

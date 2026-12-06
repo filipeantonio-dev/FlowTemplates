@@ -10,8 +10,11 @@ import java.util.regex.Pattern;
  */
 public final class NodeTransformer {
 
-    /** Any top-level entry that carries ACL information is dropped from the copy. */
-    static final Pattern ACL_ENTRY = Pattern.compile("(?i).*acl.*");
+    /**
+     * Any top-level entry that carries ACL information is dropped from the copy
+     * ({@code check_internal_acls} is a service setting, not an ACL: it is kept).
+     */
+    static final Pattern ACL_ENTRY = Pattern.compile("(?i)(?!check_internal_acls$).*acl.*");
 
     public static final String COMMENT_PREFIX = "Created from template: ";
 
@@ -30,9 +33,13 @@ public final class NodeTransformer {
             String targetPackage, String targetService, String extraComment) throws Exception {
         ValuesXml x = ValuesXml.parse(templateNdf);
 
-        // 1. Identity of the new node.
-        x.setValue("node_nsName", targetService);
-        x.setValue("node_pkg", targetPackage);
+        // 1. Identity of the new node. Services saved by Designer 12.1 have no node_type/node_nsName/
+        //    node_pkg (the IS derives them from the path); adding node_nsName/node_pkg to such a file makes
+        //    the IS skip the node silently. So identity is only rewritten when the template carries it.
+        if (x.value("node_nsName") != null || x.value("node_type") != null) {
+            x.setValue("node_nsName", targetService);
+            x.setValue("node_pkg", targetPackage);
+        }
 
         // 2. Never carry restrictive ACLs over: the new service inherits from its folder/package.
         x.removeTopLevel(ACL_ENTRY);

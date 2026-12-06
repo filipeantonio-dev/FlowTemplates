@@ -53,20 +53,33 @@ The ZIP has the package content at its root (`manifest.v3`, `ns/`, `code/`, …)
 
 ### Designer plug-in
 
-1. Download `io.github.filipeantonio.wfa.flowtemplates.repository.zip` from [Releases](https://github.com/filipeantonio-dev/WfaFlowTemplates/releases).
-2. Designer → **Help → Install New Software → Add… → Archive…** → select the ZIP.
-3. Select **{fa} WfaFlowTemplates**, finish the wizard and restart Designer.
-4. **Window → Preferences → WfaFlowTemplates**: add a connection profile for each Integration Server and press **Test connection**.
+**From the update site (recommended)**
 
-The plug-in embeds the matching `WfaFlowTemplates.zip`: *Preferences → WfaFlowTemplates → Save package ZIP…* gives you the package to install on a server.
+1. Designer → **Help → Install New Software… → Add…**
+   Name `Flow Templates`, Location `https://filipeantonio-dev.github.io/WfaFlowTemplates/update/`.
+2. Select **{fa} WfaFlowTemplates**, untick *Contact all update sites during install*, **Next → Next**, accept the licence, **Finish**.
+3. The plug-in is not signed: choose **Install anyway**, then restart Designer.
+4. New versions: **Help → Check for Updates**.
+
+Offline: download `io.github.filipeantonio.wfa.flowtemplates.repository.zip` from [Releases](https://github.com/filipeantonio-dev/WfaFlowTemplates/releases) and use **Add… → Archive…** instead of the URL. The update site is registered automatically, so *Check for Updates* works afterwards too.
+
+### First use
+
+**Window → Preferences → Flow Templates → Templates**:
+
+* **Server** shows the Integration Server of the last package you selected and whether WfaFlowTemplates is installed there. **Install / Update** installs the package embedded in the plug-in on an Integration Server running on this computer (remote servers: *Save package ZIP…* + *Install Inbound Releases*).
+* **Template package**: pick one of your packages or type a new name (it is created on *Apply*).
+* **Template folder**: root namespace of your templates (created if missing), e.g. `CustomTemplates`.
+
+Every Flow service below the template folder is a template. Templates are ordinary services: create and edit them in Designer, version and deploy the package like any other.
 
 ### Using it
 
-Right-click a **package** or **folder** in the Package Navigator → **Flow Templates** → pick a template. The dialog shows the template's origin, description and input/output signature; enter the service name (validated as you type) and press **Create**.
+Right-click a **package** or **folder** in the Package Navigator → **Flow Templates**. The submenus mirror the folders below the template folder; pick a template, enter the service name (validated as you type) and press **Create**. The new service is created on the server and selected in the Navigator.
 
-* The first time, the menu shows *Loading templates…*; open it again a moment later. The list is cached for 60 s; **Refresh Templates** clears it (e.g. after adding a custom template).
-* The menu is disabled in `WfaFlowTemplates` and `Wm*` packages.
-* Errors (server unreachable, wrong password, missing Developers ACL, package not installed, untrusted certificate) are shown with **Show details…**, with a shortcut to the preferences.
+* The menu shows the last known list immediately and refreshes it in the background (every 30 s, or **Refresh Templates**).
+* The menu is not shown in `WfaFlowTemplates` and `Wm*` packages.
+* When something needs attention (not configured, package missing or outdated on the server, server unreachable) the menu offers the next step.
 
 ---
 

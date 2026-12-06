@@ -33,11 +33,26 @@ public class FileTemplateCloner implements TemplateCloner {
 
     public void cloneTemplate(TemplateCatalog.Template template, String targetPackage, String targetService,
             String comment, List<String> warnings) throws FlowTemplatesException {
-        List<File> created = writeFiles(template, targetPackage, targetService, comment);
+        List<Request> one = new ArrayList<Request>();
+        one.add(new Request(template, targetService, comment));
+        cloneBatch(one, targetPackage, warnings);
+    }
+
+    public void cloneBatch(List<Request> requests, String targetPackage, List<String> warnings)
+            throws FlowTemplatesException {
+        List<File> created = new ArrayList<File>();
+        try {
+            for (Request r : requests) {
+                created.addAll(writeFiles(r.template, targetPackage, r.targetService, r.comment));
+            }
+        } catch (FlowTemplatesException e) {
+            rollback(created);
+            throw e;
+        }
         try {
             IData out = ServerEnv.invoke(reloadService, Pipeline.doc("package", targetPackage));
             String msg = out == null ? null : Pipeline.getString(out, "message");
-            warnings.add("Package " + targetPackage + " was reloaded to register the new service"
+            warnings.add("Package " + targetPackage + " was reloaded to register the new service(s)"
                     + (msg == null ? "" : " (" + msg + ")"));
         } catch (Exception e) {
             rollback(created);
@@ -45,6 +60,57 @@ public class FileTemplateCloner implements TemplateCloner {
                     "Files were written but reloading package " + targetPackage + " failed; changes rolled back: " + e,
                     e);
         }
+    }
+
+    /**
+     * Creates the folder chain {@code folder} (node.ndf per level) in a package where missing and
+     * reloads the package when anything was created. Returns the folders created.
+     */
+    static List<String> createFolders(String targetPackage, String folder, String reloadService, List<String> warnings)
+            throws FlowTemplatesException {
+        List<File> created = new ArrayList<File>();
+        List<String> names = new ArrayList<String>();
+        try {
+            File dir = Packages.nsDir(targetPackage);
+            if (!dir.isDirectory()) {
+                mkdir(dir, created);
+            }
+            StringBuilder current = new StringBuilder();
+            for (String seg : folder.split("\\.")) {
+                if (current.length() > 0) {
+                    current.append('.');
+                }
+                current.append(seg);
+                dir = new File(dir, seg);
+                if (!dir.isDirectory()) {
+                    mkdir(dir, created);
+                }
+                File ndf = new File(dir, "node.ndf");
+                if (!ndf.isFile() && !new File(dir, "node.idf").isFile()) {
+                    Files.write(ndf.toPath(), NodeTransformer.folderNdf(current.toString(), targetPackage));
+                    created.add(ndf);
+                    names.add(current.toString());
+                }
+            }
+        } catch (FlowTemplatesException e) {
+            rollback(created);
+            throw e;
+        } catch (Exception e) {
+            rollback(created);
+            throw new FlowTemplatesException(ErrorCode.CLONE_FAILED, "Could not create folder " + folder + ": " + e, e);
+        }
+        if (names.isEmpty()) {
+            return names;
+        }
+        try {
+            ServerEnv.invoke(reloadService, Pipeline.doc("package", targetPackage));
+            warnings.add("Package " + targetPackage + " was reloaded to register the new folder(s)");
+        } catch (Exception e) {
+            rollback(created);
+            throw new FlowTemplatesException(ErrorCode.CLONE_FAILED,
+                    "Folders were written but reloading package " + targetPackage + " failed; rolled back: " + e, e);
+        }
+        return names;
     }
 
     /**
@@ -57,10 +123,10 @@ public class FileTemplateCloner implements TemplateCloner {
         List<File> created = new ArrayList<File>();
         try {
             File templateNdf = new File(template.dir, "node.ndf");
-            File templateFlow = new File(template.dir, "flow.xml");
-            if (!templateFlow.isFile()) {
+            boolean designerSource = new File(template.dir, FlowSource.FILE).isFile();
+            if (!designerSource && !new File(template.dir, "flow.xml").isFile()) {
                 throw new FlowTemplatesException(ErrorCode.CLONE_FAILED,
-                        "Template " + template.templateService + " has no flow.xml");
+                        "Template " + template.templateService + " has no flow.xml or flow.flow");
             }
 
             // Intermediate folders, created inside the target package only.
@@ -81,27 +147,42 @@ public class FileTemplateCloner implements TemplateCloner {
                     mkdir(dir, created);
                 }
                 File ndf = new File(dir, "node.ndf");
-                if (!ndf.isFile()) {
+                if (!ndf.isFile() && !new File(dir, "node.idf").isFile()) {
                     Files.write(ndf.toPath(), NodeTransformer.folderNdf(current.toString(), targetPackage));
                     created.add(ndf);
                 }
             }
 
-            // The service itself.
+            // The service itself: every file of the template directory (Designer 12.1 adds flow.flow).
             File svcDir = new File(dir, NameRules.localNameOf(targetService));
             if (svcDir.exists()) {
                 throw new FlowTemplatesException(ErrorCode.TARGET_EXISTS,
                         "Directory already exists for " + targetService + " in package " + targetPackage);
             }
             mkdir(svcDir, created);
-            byte[] ndf = NodeTransformer.transformServiceNdf(Files.readAllBytes(templateNdf.toPath()),
-                    template.sourcePackage, template.templateService, targetPackage, targetService, comment);
-            File newNdf = new File(svcDir, "node.ndf");
-            Files.write(newNdf.toPath(), ndf);
-            created.add(newNdf);
-            File newFlow = new File(svcDir, "flow.xml");
-            Files.copy(templateFlow.toPath(), newFlow.toPath());
-            created.add(newFlow);
+            File[] files = template.dir.listFiles();
+            for (File f : files == null ? new File[0] : files) {
+                if (!f.isFile()) {
+                    continue;
+                }
+                File target = new File(svcDir, f.getName());
+                byte[] content = Files.readAllBytes(f.toPath());
+                if (f.getName().equals("node.ndf")) {
+                    // Designer 12.1 (flow.flow) services: node.ndf is kept as is (comments live in flow.flow).
+                    content = designerSource ? content
+                            : NodeTransformer.transformServiceNdf(content, template.sourcePackage,
+                                    template.templateService, targetPackage, targetService, comment);
+                } else if (f.getName().equals(FlowSource.FILE)) {
+                    content = FlowSource.rename(new String(content, java.nio.charset.StandardCharsets.UTF_8),
+                            targetService).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                }
+                Files.write(target.toPath(), content);
+                created.add(target);
+            }
+            if (!new File(svcDir, "node.ndf").isFile()) {
+                throw new FlowTemplatesException(ErrorCode.CLONE_FAILED,
+                        "Template " + template.templateService + " has no node.ndf");
+            }
             return created;
         } catch (FlowTemplatesException e) {
             rollback(created);

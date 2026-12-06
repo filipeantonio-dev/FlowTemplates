@@ -1,7 +1,7 @@
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from flowlib import *
 from pathlib import Path
-NS = Path(__file__).resolve().parent.parent / Path('is-package/WfaFlowTemplates/ns/wfa/templates')
+NS = Path(__file__).resolve().parent.parent / Path('examples/WfaFlowTemplatesExamples/ns/templates')
 
 # ---------------- tryCatchFinally
 tcf = flow(

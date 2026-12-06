@@ -4,8 +4,11 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.eclipse.jface.viewers.AbstractTreeViewer;
+import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.jface.viewers.StructuredViewer;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.ui.IViewPart;
 import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.IWorkbenchWindow;
@@ -134,9 +137,90 @@ public final class DesignerBridge {
     }
 
     /**
+     * After a service was created on the server: refreshes the right-clicked node and selects the new
+     * service, retrying for a few seconds while the Navigator reloads its children in the background
+     * (each retry expands the path, which forces the children to load; later retries refresh the node
+     * again, then the whole package). Call on the UI thread; never blocks it.
+     */
+    public static void refreshAndReveal(Object node, String pkg, String startFolder, String service) {
+        boolean refreshed = refresh(node);
+        Display d = Display.getCurrent() != null ? Display.getCurrent() : Display.getDefault();
+        int[] attempt = {0};
+        Runnable[] step = new Runnable[1];
+        step[0] = () -> {
+            attempt[0]++;
+            Object start = currentStart(node, pkg, startFolder);
+            if (reveal(start, startFolder, service)) {
+                Activator.info("Selected " + service + " in the Package Navigator (attempt " + attempt[0] + ")");
+                return;
+            }
+            if (attempt[0] == 4) {
+                refreshChildren(start);
+            } else if (attempt[0] == 8) {
+                Object pkgNode = call(start, PACKAGE_NODE);
+                refresh(pkgNode != null ? pkgNode : start);
+            }
+            if (attempt[0] < 14) {
+                d.timerExec(500, step[0]);
+            } else {
+                Activator.warn("Could not select " + service + " in the Navigator (refresh command "
+                        + (refreshed ? "ran" : "unavailable") + ")", null);
+            }
+        };
+        d.timerExec(400, step[0]);
+    }
+
+    /** The node to start from: the current Navigator selection if it is still the same package/folder. */
+    private static Object currentStart(Object original, String pkg, String folder) {
+        try {
+            StructuredViewer v = viewer();
+            if (v != null && v.getSelection() instanceof IStructuredSelection) {
+                Object sel = ((IStructuredSelection) v.getSelection()).getFirstElement();
+                if (sel != null && sel != original && isNavigatorNode(sel)) {
+                    String p = string(sel, PACKAGE_NAME);
+                    boolean isFolder = Boolean.TRUE.equals(call(sel, IS_FOLDER));
+                    String f = isFolder ? string(sel, FULL_NS_NAME) : "";
+                    if (pkg.equals(p) && (folder == null ? "" : folder).equals(f == null ? "" : f)) {
+                        return sel;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            // keep the original node
+        }
+        return original;
+    }
+
+    /** refreshNode() on the node plus a viewer refresh of its subtree. */
+    private static void refreshChildren(Object node) {
+        try {
+            Method m = node.getClass().getMethod(REFRESH[0]);
+            m.invoke(node);
+        } catch (Throwable t) {
+            // ignore
+        }
+        StructuredViewer v = viewer();
+        if (v != null) {
+            try {
+                v.refresh(node, true);
+            } catch (Throwable t) {
+                // ignore
+            }
+        }
+    }
+
+    private static StructuredViewer viewer() {
+        IWorkbenchWindow w = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
+        IWorkbenchPage page = w == null ? null : w.getActivePage();
+        IViewPart view = page == null ? null : page.findView(NAVIGATOR_VIEW_ID);
+        Object viewer = view == null ? null : call(view, VIEWER);
+        return viewer instanceof StructuredViewer ? (StructuredViewer) viewer : null;
+    }
+
+    /**
      * Selects the new service in the Package Navigator, starting from the refreshed node
      * (package or folder) and descending through the remaining folders. Returns false if it
-     * could not (the user then finds it manually).
+     * could not (yet).
      */
     public static boolean reveal(Object startNode, String startFolder, String serviceName) {
         try {
@@ -148,31 +232,39 @@ public final class DesignerBridge {
             if (rest == null) {
                 return false;
             }
+            StructuredViewer viewer = viewer();
             Object node = startNode;
+            expand(viewer, node);
             if (!rest.isEmpty()) {
                 for (String seg : rest.split("\\.")) {
                     node = callWith(node, "getChildFolderByName", seg);
                     if (node == null) {
                         return false;
                     }
+                    expand(viewer, node);
                 }
             }
             Object svc = callWith(node, "getChildLeafByName", leaf);
-            if (svc == null) {
+            if (svc == null || viewer == null) {
                 return false;
             }
-            IWorkbenchWindow w = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
-            IWorkbenchPage page = w == null ? null : w.getActivePage();
-            IViewPart view = page == null ? null : page.findView(NAVIGATOR_VIEW_ID);
-            Object viewer = view == null ? null : call(view, VIEWER);
-            if (viewer instanceof StructuredViewer) {
-                ((StructuredViewer) viewer).setSelection(new StructuredSelection(svc), true);
-                return true;
-            }
+            viewer.setSelection(new StructuredSelection(svc), true);
+            return !viewer.getSelection().isEmpty();
         } catch (Throwable t) {
             Activator.warn("Could not select the new service in the Navigator", t);
         }
         return false;
+    }
+
+    /** Expanding a tree node makes the Navigator load its children. */
+    private static void expand(StructuredViewer viewer, Object node) {
+        if (viewer instanceof AbstractTreeViewer && node != null) {
+            try {
+                ((AbstractTreeViewer) viewer).expandToLevel(node, 1);
+            } catch (Throwable t) {
+                // ignore
+            }
+        }
     }
 
     // ------------------------------------------------------------- helpers

@@ -27,7 +27,7 @@ import javax.net.ssl.TrustManager;
  * Invokes IS services over HTTP(S) with JSON ({@code POST /invoke/<folder>/<service>}).
  * Pure JDK: no Eclipse or IBM dependency. Never call from the UI thread.
  */
-public class IsClient {
+public class IsClient implements IsInvoker {
 
     private final IsConnection conn;
 
@@ -39,11 +39,37 @@ public class IsClient {
         return conn;
     }
 
+    @Override
+    public String id() {
+        return "http|" + conn.getId() + "|" + conn.baseUrl() + "|" + conn.getUser();
+    }
+
+    @Override
+    public String describe() {
+        return conn.describe();
+    }
+
+    @Override
+    public String host() {
+        return conn.getHost();
+    }
+
+    @Override
+    public int readTimeoutMs() {
+        return conn.getReadTimeoutMs();
+    }
+
+    @Override
+    public int longTimeoutMs() {
+        return conn.getInstantiateTimeoutMs();
+    }
+
     /**
      * @param fullServiceName e.g. {@code wfa.templates.admin:listTemplates}
      * @param input           JSON object sent as the pipeline
      * @param readTimeoutMs   read timeout for this call
      */
+    @Override
     public Map<String, Object> invoke(String fullServiceName, Map<String, Object> input, int readTimeoutMs)
             throws IsClientException {
         int idx = fullServiceName.indexOf(':');

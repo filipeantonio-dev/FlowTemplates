@@ -25,19 +25,19 @@ public final class admin
 
 
 
-	public static final void applyGovernance (IData pipeline)
+	public static final void createTemplatePackage (IData pipeline)
         throws ServiceException
 	{
-		// --- <<IS-START(applyGovernance)>> ---
+		// --- <<IS-START(createTemplatePackage)>> ---
 		// @sigtype java 3.5
-		// [i] field:0:optional mode {"apply","remove"}
+		// [i] field:0:required packageName
+		// [i] field:0:optional description
 		// [o] field:0:required success
 		// [o] field:0:required errorCode
 		// [o] field:0:required message
-		// [o] field:1:required actions
 		// [o] field:1:required warnings
 		// Fully qualified on purpose: no imports/shared section to keep in sync with Designer.
-		wfa.flowtemplates.core.AdminServices.applyGovernance(pipeline);
+		wfa.flowtemplates.core.AdminServices.createTemplatePackage(pipeline);
 		// --- <<IS-END>> ---
 
 
@@ -54,7 +54,6 @@ public final class admin
 		// [o] field:0:required apiVersion
 		// [o] field:0:required isVersion
 		// [o] field:0:required cloneStrategy
-		// [o] field:0:required governanceEnabled
 		// [o] field:0:required success
 		// [o] field:0:required errorCode
 		// [o] field:0:required message
@@ -75,10 +74,11 @@ public final class admin
 		// @sigtype java 3.5
 		// [i] field:0:optional sourcePackage
 		// [i] field:0:required templateService
-		// [i] field:0:optional customRootNamespace
+		// [i] field:0:optional templateRoot
 		// [o] field:0:required sourcePackage
 		// [o] field:0:required nodeNdf
 		// [o] field:0:required flowXml
+		// [o] field:0:optional flowSource
 		// [o] field:0:required encoding
 		// [o] field:0:required success
 		// [o] field:0:required errorCode
@@ -100,6 +100,7 @@ public final class admin
 		// @sigtype java 3.5
 		// [i] field:0:optional sourcePackage
 		// [i] field:0:required templateService
+		// [i] field:0:optional templateRoot
 		// [i] field:0:required targetPackage
 		// [i] field:0:required targetService
 		// [i] field:0:optional comment
@@ -118,13 +119,32 @@ public final class admin
 
 
 
+	public static final void listPackages (IData pipeline)
+        throws ServiceException
+	{
+		// --- <<IS-START(listPackages)>> ---
+		// @sigtype java 3.5
+		// [o] field:1:required packages
+		// [o] field:0:required success
+		// [o] field:0:required errorCode
+		// [o] field:0:required message
+		// [o] field:1:required warnings
+		// Fully qualified on purpose: no imports/shared section to keep in sync with Designer.
+		wfa.flowtemplates.core.AdminServices.listPackages(pipeline);
+		// --- <<IS-END>> ---
+
+
+	}
+
+
+
 	public static final void listTemplates (IData pipeline)
         throws ServiceException
 	{
 		// --- <<IS-START(listTemplates)>> ---
 		// @sigtype java 3.5
-		// [i] field:0:optional customPackages
-		// [i] field:0:optional customRootNamespace
+		// [i] field:0:required templatePackages
+		// [i] field:0:optional templateRoot
 		// [o] record:1:required templates
 		// [o] - field:0:required source
 		// [o] - field:0:required sourcePackage
@@ -163,5 +183,26 @@ public final class admin
 		// --- <<IS-END>> ---
 
 
+	}
+
+
+
+	public static final void prepareTemplateRoot (IData pipeline)
+        throws ServiceException
+	{
+		// --- <<IS-START(prepareTemplateRoot)>> ---
+		// @sigtype java 3.5
+		// [i] field:0:required targetPackage
+		// [i] field:0:optional templateRoot
+		// [o] field:1:required created
+		// [o] field:0:required success
+		// [o] field:0:required errorCode
+		// [o] field:0:required message
+		// [o] field:1:required warnings
+		// Fully qualified on purpose: no imports/shared section to keep in sync with Designer.
+		wfa.flowtemplates.core.AdminServices.prepareTemplateRoot(pipeline);
+		// --- <<IS-END>> ---
+
+                
 	}
 }

@@ -1,0 +1,5 @@
+# Registers the Flow Templates update site when the feature is installed (also from the archive),
+# so Help > Check for Updates finds new versions.
+instructions.configure=\
+  org.eclipse.equinox.p2.touchpoint.eclipse.addRepository(location:https${#58}//filipeantonio-dev.github.io/WfaFlowTemplates/update/,type:0,name:Flow Templates,enabled:true);\
+  org.eclipse.equinox.p2.touchpoint.eclipse.addRepository(location:https${#58}//filipeantonio-dev.github.io/WfaFlowTemplates/update/,type:1,name:Flow Templates,enabled:true);

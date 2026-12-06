@@ -45,18 +45,20 @@ import io.github.filipeantonio.wfa.flowtemplates.core.IsConnection;
 import io.github.filipeantonio.wfa.flowtemplates.core.NameRules;
 import io.github.filipeantonio.wfa.flowtemplates.core.ServerInfo;
 
-/** Window → Preferences → WfaFlowTemplates. */
+/** Window → Preferences → Flow Templates. */
 public class FlowTemplatesPreferencePage extends PreferencePage implements IWorkbenchPreferencePage {
 
     private final List<IsConnection> profiles = new ArrayList<>();
     private TableViewer viewer;
-    private Text customPackages;
-    private Text customRoot;
+    private io.github.filipeantonio.wfa.flowtemplates.ui.TemplatesSection templates;
+    private String templatesError;
+    private String templatesInfo;
+    private Button useDesigner;
 
     @Override
     public void init(IWorkbench workbench) {
         setPreferenceStore(Activator.getDefault().getPreferenceStore());
-        setDescription("{fa} WfaFlowTemplates - Flow Service templates for webMethods Designer.");
+        setDescription("Create Flow services from your templates ({fa} WfaFlowTemplates).");
     }
 
     @Override
@@ -64,8 +66,9 @@ public class FlowTemplatesPreferencePage extends PreferencePage implements IWork
         Composite page = new Composite(parent, SWT.NONE);
         page.setLayout(new GridLayout(1, false));
 
-        profilesGroup(page);
         customGroup(page);
+        connectionGroup(page);
+        profilesGroup(page);
         packageGroup(page);
 
         profiles.addAll(ConnectionProfiles.load());
@@ -76,9 +79,9 @@ public class FlowTemplatesPreferencePage extends PreferencePage implements IWork
     // ------------------------------------------------------------ profiles
 
     private void profilesGroup(Composite page) {
-        Group g = group(page, "Integration Server connections", 2);
+        Group g = group(page, "HTTP connection profiles (fallback and Local Service Development)", 2);
         Label hint = new Label(g, SWT.WRAP);
-        hint.setText("The profile whose 'Designer server alias' matches the selected server is used; otherwise the default profile.");
+        hint.setText("Used when Designer's connection cannot be used. The profile whose 'Designer server alias' matches the selected server is used; otherwise the default profile.");
         GridData hd = new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1);
         hd.widthHint = 500;
         hint.setLayoutData(hd);
@@ -197,13 +200,13 @@ public class FlowTemplatesPreferencePage extends PreferencePage implements IWork
             String update = embedded != null && EmbeddedPackage.compare(embedded, info.getPackageVersion()) > 0
                     ? "\n\nThis plugin embeds a newer package (" + embedded + "). Use 'Save package ZIP...' and install it on the server."
                     : "";
-            MessageDialog.openInformation(getShell(), "WfaFlowTemplates",
+            MessageDialog.openInformation(getShell(), "Flow Templates",
                     "Connected to " + c.describe() + "\n\n" + info + (compat == null ? "" : "\n\n" + compat) + update);
         } else if (result[0] instanceof IsClientException
                 && ((IsClientException) result[0]).getKind() == IsClientException.Kind.SSL_UNTRUSTED
                 && c.isAllowSelfSigned()) {
             IsClientException e = (IsClientException) result[0];
-            if (MessageDialog.openQuestion(getShell(), "WfaFlowTemplates",
+            if (MessageDialog.openQuestion(getShell(), "Flow Templates",
                     "The server presents an untrusted certificate.\n\nSHA-256: " + e.getFingerprint()
                             + "\n\nCompare it with the certificate configured on the IS. Trust (pin) this certificate?")) {
                 IsConnection pinned = c.toBuilder().pinnedFingerprint(e.getFingerprint()).build();
@@ -211,50 +214,38 @@ public class FlowTemplatesPreferencePage extends PreferencePage implements IWork
                 viewer.refresh();
             }
         } else if (result[0] instanceof IsClientException) {
-            MessageDialog.openError(getShell(), "WfaFlowTemplates",
+            MessageDialog.openError(getShell(), "Flow Templates",
                     ErrorMessages.forTransport((IsClientException) result[0], c.describe()));
         } else if (result[0] instanceof AdminException) {
-            MessageDialog.openError(getShell(), "WfaFlowTemplates", ((AdminException) result[0]).getUserMessage());
+            MessageDialog.openError(getShell(), "Flow Templates", ((AdminException) result[0]).getUserMessage());
         } else if (result[0] instanceof Exception) {
-            MessageDialog.openError(getShell(), "WfaFlowTemplates", String.valueOf(result[0]));
+            MessageDialog.openError(getShell(), "Flow Templates", String.valueOf(result[0]));
         }
     }
 
     // -------------------------------------------------------------- custom
 
     private void customGroup(Composite page) {
-        Group g = group(page, "Custom templates (your own template packages)", 2);
-        IPreferenceStore store = getPreferenceStore();
-        new Label(g, SWT.NONE).setText("Packages (comma separated):");
-        customPackages = new Text(g, SWT.BORDER);
-        customPackages.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        customPackages.setText(store.getString(PreferenceConstants.CUSTOM_PACKAGES));
-        customPackages.setMessage("e.g. ClientA_Templates, ClientB_Templates");
-        new Label(g, SWT.NONE).setText("Root namespace:");
-        customRoot = new Text(g, SWT.BORDER);
-        customRoot.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        customRoot.setText(store.getString(PreferenceConstants.CUSTOM_ROOT));
-        customRoot.addModifyListener(e -> validate());
-        customPackages.addModifyListener(e -> validate());
+        Group g = group(page, "Templates", 3);
+        templates = new io.github.filipeantonio.wfa.flowtemplates.ui.TemplatesSection(g,
+                io.github.filipeantonio.wfa.flowtemplates.ui.Connections.lastUsed(), (err, info) -> {
+                    templatesError = err;
+                    templatesInfo = info;
+                    validate();
+                });
+    }
+
+    private void connectionGroup(Composite page) {
+        Group g = group(page, "Connection", 1);
+        useDesigner = new Button(g, SWT.CHECK);
+        useDesigner.setText("Use Designer's connection to the selected Integration Server (recommended)");
+        useDesigner.setSelection(getPreferenceStore().getBoolean(PreferenceConstants.USE_DESIGNER_CONNECTION));
     }
 
     private void validate() {
-        String err = null;
-        if (!customPackages.getText().trim().isEmpty()) {
-            String root = customRoot.getText().trim().isEmpty() ? PreferenceConstants.DEFAULT_CUSTOM_ROOT
-                    : customRoot.getText().trim();
-            err = NameRules.validateCustomRoot(root);
-            if (err == null) {
-                for (String p : customPackages.getText().split(",")) {
-                    if (!p.trim().isEmpty() && !NameRules.isValidPackageName(p.trim())) {
-                        err = "Invalid package name '" + p.trim() + "'";
-                        break;
-                    }
-                }
-            }
-        }
-        setErrorMessage(err);
-        setValid(err == null);
+        setErrorMessage(templatesError);
+        setMessage(templatesInfo, INFORMATION);
+        setValid(templatesError == null);
     }
 
     // ------------------------------------------------------------- package
@@ -264,15 +255,15 @@ public class FlowTemplatesPreferencePage extends PreferencePage implements IWork
         String version = embeddedVersion();
         new Label(g, SWT.NONE).setText("Embedded WfaFlowTemplates package: " + (version == null ? "not available" : version));
         button(g, "Save package ZIP...", this::savePackage).setEnabled(version != null);
-        button(g, "Installation instructions...", () -> MessageDialog.openInformation(getShell(), "WfaFlowTemplates",
+        button(g, "Installation instructions...", () -> MessageDialog.openInformation(getShell(), "Flow Templates",
                 ErrorMessages.INSTALL_INSTRUCTIONS));
     }
 
-    static URL embeddedUrl() {
+    public static URL embeddedUrl() {
         return FileLocator.find(Activator.getDefault().getBundle(), new Path(EmbeddedPackage.RESOURCE), null);
     }
 
-    static String embeddedVersion() {
+    public static String embeddedVersion() {
         URL url = embeddedUrl();
         if (url == null) {
             return null;
@@ -292,7 +283,7 @@ public class FlowTemplatesPreferencePage extends PreferencePage implements IWork
     /** Lets the user save the embedded WfaFlowTemplates.zip (for Install Inbound Releases). */
     public static void saveEmbeddedPackage(org.eclipse.swt.widgets.Shell shell) {
         if (embeddedUrl() == null) {
-            MessageDialog.openError(shell, "WfaFlowTemplates", "This plugin build has no embedded package. Download it from GitHub Releases.");
+            MessageDialog.openError(shell, "Flow Templates", "This plugin build has no embedded package. Download it from GitHub Releases.");
             return;
         }
         FileDialog fd = new FileDialog(shell, SWT.SAVE);
@@ -306,9 +297,9 @@ public class FlowTemplatesPreferencePage extends PreferencePage implements IWork
         }
         try (InputStream in = url.openStream()) {
             Files.copy(in, Paths.get(path), StandardCopyOption.REPLACE_EXISTING);
-            MessageDialog.openInformation(shell, "WfaFlowTemplates", "Saved " + path + "\n\n" + ErrorMessages.INSTALL_INSTRUCTIONS);
+            MessageDialog.openInformation(shell, "Flow Templates", "Saved " + path + "\n\n" + ErrorMessages.INSTALL_INSTRUCTIONS);
         } catch (Exception e) {
-            MessageDialog.openError(shell, "WfaFlowTemplates", "Could not save the package: " + e);
+            MessageDialog.openError(shell, "Flow Templates", "Could not save the package: " + e);
         }
     }
 
@@ -318,17 +309,20 @@ public class FlowTemplatesPreferencePage extends PreferencePage implements IWork
     public boolean performOk() {
         ConnectionProfiles.save(profiles);
         IPreferenceStore store = getPreferenceStore();
-        store.setValue(PreferenceConstants.CUSTOM_PACKAGES, customPackages.getText().trim());
-        store.setValue(PreferenceConstants.CUSTOM_ROOT, customRoot.getText().trim().isEmpty()
-                ? PreferenceConstants.DEFAULT_CUSTOM_ROOT : customRoot.getText().trim());
+        store.setValue(PreferenceConstants.USE_DESIGNER_CONNECTION, useDesigner.getSelection());
+        String err = templates.apply();
+        if (err != null) {
+            setErrorMessage(err);
+            return false;
+        }
         Activator.getDefault().getCache().clear();
         return true;
     }
 
     @Override
     protected void performDefaults() {
-        customPackages.setText("");
-        customRoot.setText(PreferenceConstants.DEFAULT_CUSTOM_ROOT);
+        templates.setDefaults();
+        useDesigner.setSelection(true);
         super.performDefaults();
     }
 

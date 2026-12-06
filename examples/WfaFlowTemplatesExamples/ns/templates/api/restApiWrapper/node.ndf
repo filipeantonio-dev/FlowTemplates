@@ -124,10 +124,10 @@
       <value name="modifiable">true</value>
     </record>
   </record>
-  <value name="node_comment">REST resource service: payload validation BEFORE the try block (HTTP 400 - a failed 'try' rolls back the pipeline), business logic in 'try', technical errors mapped to HTTP 500 in 'catch', error details in responseBody, HTTP status and Content-Type always set in 'finally'. Put pub.schema:validate in the 'validate' sequence.</value>
+  <value name="node_comment">EXAMPLE TEMPLATE (WfaFlowTemplatesExamples). REST resource service: payload validation BEFORE the try block (HTTP 400 - a failed 'try' rolls back the pipeline), business logic in 'try', technical errors mapped to HTTP 500 in 'catch', error details in responseBody, HTTP status and Content-Type always set in 'finally'. Put pub.schema:validate in the 'validate' sequence.</value>
   <value name="node_type">service</value>
   <value name="node_subtype">unknown</value>
-  <value name="node_nsName">wfa.templates.api:restApiWrapper</value>
-  <value name="node_pkg">WfaFlowTemplates</value>
+  <value name="node_nsName">templates.api:restApiWrapper</value>
+  <value name="node_pkg">WfaFlowTemplatesExamples</value>
   <value name="is_public">false</value>
 </Values>

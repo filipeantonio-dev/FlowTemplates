@@ -118,49 +118,59 @@ public class CoreTest {
     @Test
     public void getInfoAndAuthHeader() throws Exception {
         responses.put("wfa.templates.admin:getInfo", new Object[] {200,
-                "{\"packageVersion\":\"1.0.0\",\"apiVersion\":\"1\",\"isVersion\":\"10.15\",\"cloneStrategy\":\"file\",\"governanceEnabled\":\"true\",\"success\":\"true\"}"});
+                "{\"packageVersion\":\"1.1.0\",\"apiVersion\":\"2\",\"isVersion\":\"12.1\",\"cloneStrategy\":\"file\",\"success\":\"true\"}"});
         ServerInfo info = api().getInfo();
-        assertEquals("1.0.0", info.getPackageVersion());
-        assertEquals(1, info.getApiVersion());
-        assertTrue(info.isGovernanceEnabled());
+        assertEquals("1.1.0", info.getPackageVersion());
+        assertEquals(2, info.getApiVersion());
         assertNull(AdminApi.compatibilityProblem(info));
         assertEquals("Basic " + Base64.getEncoder().encodeToString("dev:pässword".getBytes(StandardCharsets.UTF_8)), lastAuth);
     }
 
     @Test
     public void compatibility() {
-        assertNotNull(AdminApi.compatibilityProblem(new ServerInfo("2.0.0", 2, "", "file", true)));
-        assertNotNull(AdminApi.compatibilityProblem(new ServerInfo("0.9", 0, "", "file", true)));
+        assertNotNull(AdminApi.compatibilityProblem(new ServerInfo("3.0.0", 3, "", "file")));
+        assertNotNull(AdminApi.compatibilityProblem(new ServerInfo("1.0.0", 1, "", "file")));
     }
 
     @Test
     public void listTemplates() throws Exception {
         responses.put("wfa.templates.admin:listTemplates", new Object[] {200, "{\"success\":\"true\",\"templates\":["
-                + "{\"source\":\"base\",\"sourcePackage\":\"WfaFlowTemplates\",\"templateService\":\"wfa.templates.core:tryCatchFinally\",\"category\":\"core\",\"name\":\"tryCatchFinally\",\"description\":\"d\","
+                + "{\"sourcePackage\":\"ClientA\",\"templateService\":\"templates.integration.rest:callApi\",\"category\":\"integration.rest\",\"name\":\"callApi\",\"description\":\"d\","
                 + "\"inputs\":[{\"name\":\"inputData\",\"type\":\"Document\",\"dimension\":\"0\"}],\"outputs\":{\"name\":\"status\",\"type\":\"String\",\"dimension\":\"0\"}},"
-                + "{\"source\":\"custom\",\"sourcePackage\":\"ClientA\",\"templateService\":\"templates.x:y\",\"category\":\"x\",\"name\":\"y\"}],"
-                + "\"warnings\":\"Custom package 'Z' does not exist; skipped\"}"});
+                + "{\"sourcePackage\":\"ClientA\",\"templateService\":\"templates:y\",\"category\":\"general\",\"name\":\"y\"}],"
+                + "\"warnings\":\"Template package 'Z' does not exist on this server\"}"});
         AdminApi.Listing l = api().listTemplates("ClientA, Z", "templates");
         assertEquals(2, l.templates.size());
         TemplateInfo t = l.templates.get(0);
-        assertTrue(t.isBase());
-        assertEquals("Core", t.getCategoryLabel());
+        assertEquals(java.util.Arrays.asList("integration", "rest"), t.getCategoryPath());
+        assertTrue(l.templates.get(1).getCategoryPath().isEmpty());
         assertEquals("inputData", t.getInputs().get(0).getName());
         assertEquals("status", t.getOutputs().get(0).getName());
-        assertEquals("Custom - ClientA", l.templates.get(1).getOriginLabel());
+        assertEquals("package ClientA", t.getOriginLabel());
         assertEquals(1, l.warnings.size());
-        assertTrue(requests.get(0).contains("\"customPackages\":\"ClientA, Z\""));
-        assertTrue(requests.get(0).contains("\"customRootNamespace\":\"templates\""));
+        assertTrue(requests.get(0).contains("\"templatePackages\":\"ClientA, Z\""));
+        assertTrue(requests.get(0).contains("\"templateRoot\":\"templates\""));
+
+        // persisted and restored (stale, so revalidated)
+        AtomicLong now = new AtomicLong(1_000_000);
+        TemplateCache c1 = new TemplateCache(60_000, now::get);
+        c1.putListing("k", l, null);
+        TemplateCache c2 = new TemplateCache(60_000, now::get);
+        assertEquals(1, c2.restore(c1.toJson()));
+        assertEquals(2, c2.get("k").listing.templates.size());
+        assertEquals(java.util.Arrays.asList("integration", "rest"), c2.get("k").listing.templates.get(0).getCategoryPath());
+        assertTrue(c2.isStale(c2.get("k")));
+        assertFalse(c1.isStale(c1.get("k")));
     }
 
     @Test
     public void businessErrorBecomesAdminException() throws Exception {
         responses.put("wfa.templates.admin:instantiateTemplate", new Object[] {200,
                 "{\"success\":\"false\",\"errorCode\":\"TARGET_EXISTS\",\"message\":\"a:b already exists\"}"});
-        TemplateInfo t = new TemplateInfo("base", "WfaFlowTemplates", "wfa.templates.core:tryCatchFinally", "core",
+        TemplateInfo t = new TemplateInfo("ClientA", "templates.core:tryCatchFinally", "core",
                 "tryCatchFinally", "", new ArrayList<>(), new ArrayList<>());
         try {
-            api().instantiateTemplate(t, "MyPkg", "a:b", null);
+            api().instantiateTemplate(t, "templates", "MyPkg", "a:b", null);
             fail();
         } catch (AdminException e) {
             assertEquals("TARGET_EXISTS", e.getErrorCode());
@@ -233,17 +243,73 @@ public class CoreTest {
     }
 
     @Test
-    public void cacheExpiresAndSingleLoader() {
+    public void cacheStaleWhileRevalidateAndSingleLoader() {
         AtomicLong now = new AtomicLong(1000);
         TemplateCache cache = new TemplateCache(60_000, now::get);
-        cache.putListing("k", new AdminApi.Listing(new ArrayList<>(), new ArrayList<>()), null);
-        assertNotNull(cache.get("k"));
+        cache.putListing("k", AdminApi.Listing.fromResponse(new java.util.HashMap<String, Object>()), null);
+        assertFalse(cache.isStale(cache.get("k")));
         now.addAndGet(60_001);
-        assertNull(cache.get("k"));
+        assertNotNull(cache.get("k"));
+        assertTrue(cache.isStale(cache.get("k")));
+        // transient failure keeps the listing
+        cache.putError("k", new Exception("down"), false);
+        assertFalse(cache.get("k").isError());
+        cache.putError("k", new Exception("gone"), true);
+        assertTrue(cache.get("k").isError());
         assertTrue(cache.tryStartLoading("k"));
         assertFalse(cache.tryStartLoading("k"));
         cache.finishLoading("k");
         assertTrue(cache.tryStartLoading("k"));
+        assertTrue(cache.isStale(null));
+    }
+
+    @Test
+    public void packageInstaller() throws Exception {
+        File packages = tmp.newFolder("packages");
+        new File(packages, "WmRoot").mkdirs();
+        assertTrue(PackageInstaller.looksLikePackagesDir(packages));
+        java.io.ByteArrayOutputStream zip = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(zip)) {
+            z.putNextEntry(new java.util.zip.ZipEntry("manifest.v3"));
+            z.write("<Values/>".getBytes(StandardCharsets.UTF_8));
+            z.putNextEntry(new java.util.zip.ZipEntry("ns/a/node.ndf"));
+            z.write("x".getBytes(StandardCharsets.UTF_8));
+            z.putNextEntry(new java.util.zip.ZipEntry("config/x.properties"));
+            z.write("default".getBytes(StandardCharsets.UTF_8));
+        }
+        assertFalse(PackageInstaller.extract(new java.io.ByteArrayInputStream(zip.toByteArray()), packages, "P"));
+        assertTrue(new File(packages, "P/ns/a/node.ndf").isFile());
+        new File(packages, "P/ns/old").mkdirs();
+        Files.write(new File(packages, "P/config/x.properties").toPath(), "mine".getBytes(StandardCharsets.UTF_8));
+        assertTrue(PackageInstaller.extract(new java.io.ByteArrayInputStream(zip.toByteArray()), packages, "P"));
+        assertFalse(new File(packages, "P/ns/old").exists());
+        assertTrue(new File(packages, "P/ns/a/node.ndf").isFile());
+        assertEquals("mine", new String(Files.readAllBytes(new File(packages, "P/config/x.properties").toPath()),
+                StandardCharsets.UTF_8));
+        java.io.ByteArrayOutputStream evil = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(evil)) {
+            z.putNextEntry(new java.util.zip.ZipEntry("../escape.txt"));
+            z.write(1);
+        }
+        try {
+            PackageInstaller.extract(new java.io.ByteArrayInputStream(evil.toByteArray()), packages, "Q");
+            fail();
+        } catch (java.io.IOException expected) {
+            assertFalse(new File(packages, "escape.txt").exists());
+        }
+        assertTrue(PackageInstaller.isLocalHost("localhost"));
+        assertFalse(PackageInstaller.isLocalHost("is-prod.example.com"));
+        File install = tmp.newFolder("IBMwebMethods", "Designer", "eclipse");
+        File def = new File(install.getParentFile().getParentFile(), "IntegrationServer/instances/default/packages");
+        def.mkdirs();
+        assertEquals(def, PackageInstaller.guessPackagesDirs(install).get(0));
+    }
+
+    @Test
+    public void flowSourceRename() {
+        String in = "interface CustomTemplates.Core\nservice TryCatchFinaly\nproperties {\n    visible: private;\n}\n{\n}\n";
+        String out = FlowSource.rename(in, "orders.process:createOrder");
+        assertTrue(out, out.startsWith("interface orders.process\nservice createOrder\nproperties {"));
     }
 
     @Test
@@ -265,12 +331,12 @@ public class CoreTest {
 
     @Test
     public void localServiceWriter() throws Exception {
-        File base = new File(System.getProperty("wfa.packageDir", "../../is-package/WfaFlowTemplates"),
-                "ns/wfa/templates/core/tryCatchFinally");
+        File base = new File(System.getProperty("wfa.examplesDir", "../../examples/WfaFlowTemplatesExamples"),
+                "ns/templates/core/tryCatchFinally");
         AdminApi.TemplateSource src = new AdminApi.TemplateSource("WfaFlowTemplates",
                 new String(Files.readAllBytes(new File(base, "node.ndf").toPath()), StandardCharsets.UTF_8),
                 new String(Files.readAllBytes(new File(base, "flow.xml").toPath()), StandardCharsets.UTF_8));
-        TemplateInfo t = new TemplateInfo("base", "WfaFlowTemplates", "wfa.templates.core:tryCatchFinally", "core",
+        TemplateInfo t = new TemplateInfo("ClientA", "templates.core:tryCatchFinally", "core",
                 "tryCatchFinally", "", new ArrayList<>(), new ArrayList<>());
         File ns = tmp.newFolder("MyPkg", "ns");
         List<File> created = LocalServiceWriter.write(ns, t, src, "MyPkg", "orders.process:createOrder", "Ticket 1");

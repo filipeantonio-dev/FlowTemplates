@@ -14,7 +14,7 @@
    <extension point="org.eclipse.ui.preferencePages">
       <page
             id="io.github.filipeantonio.wfa.flowtemplates.preferences"
-            name="WfaFlowTemplates"
+            name="Flow Templates"
             class="io.github.filipeantonio.wfa.flowtemplates.prefs.FlowTemplatesPreferencePage">
          <keywordReference id="io.github.filipeantonio.wfa.flowtemplates.keywords"/>
       </page>
@@ -27,6 +27,11 @@
    </extension>
    <extension point="org.eclipse.core.runtime.preferences">
       <initializer class="io.github.filipeantonio.wfa.flowtemplates.prefs.PreferenceInitializer"/>
+   </extension>
+
+   <!-- Pre-loads templates when a package/folder is selected; offers the setup wizard once -->
+   <extension point="org.eclipse.ui.startup">
+      <startup class="io.github.filipeantonio.wfa.flowtemplates.ui.Prefetcher"/>
    </extension>
 
    <!-- Visibility test -->
@@ -46,6 +51,7 @@
             locationURI="popup:com.webmethods.sdev.ui.navigator.popupmenu?after=additions">
          <menu
                id="io.github.filipeantonio.wfa.flowtemplates.menu"
+               icon="icons/flowtemplates.png"
                label="Flow Templates">
             <dynamic
                   id="io.github.filipeantonio.wfa.flowtemplates.dynamic"
@@ -70,6 +76,7 @@
             locationURI="popup:org.eclipse.ui.navigator.ProjectExplorer#PopupMenu?after=additions">
          <menu
                id="io.github.filipeantonio.wfa.flowtemplates.menu.lsd"
+               icon="icons/flowtemplates.png"
                label="Flow Templates">
             <dynamic
                   id="io.github.filipeantonio.wfa.flowtemplates.dynamic.lsd"

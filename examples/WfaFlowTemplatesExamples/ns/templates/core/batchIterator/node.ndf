@@ -176,10 +176,10 @@
       <value name="modifiable">true</value>
     </record>
   </record>
-  <value name="node_comment">Processes a list item by item with per-item error handling: a failing item is recorded in summary/failures and the loop continues. Business logic for one item goes in the 'processItem' sequence inside the LOOP.</value>
+  <value name="node_comment">EXAMPLE TEMPLATE (WfaFlowTemplatesExamples). Processes a list item by item with per-item error handling: a failing item is recorded in summary/failures and the loop continues. Business logic for one item goes in the 'processItem' sequence inside the LOOP.</value>
   <value name="node_type">service</value>
   <value name="node_subtype">unknown</value>
-  <value name="node_nsName">wfa.templates.core:batchIterator</value>
-  <value name="node_pkg">WfaFlowTemplates</value>
+  <value name="node_nsName">templates.core:batchIterator</value>
+  <value name="node_pkg">WfaFlowTemplatesExamples</value>
   <value name="is_public">false</value>
 </Values>

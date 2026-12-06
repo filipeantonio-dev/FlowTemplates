@@ -88,10 +88,10 @@
       <value name="modifiable">true</value>
     </record>
   </record>
-  <value name="node_comment">Trigger handler for a publishable document: reads _env (uuid) for correlation, runs the business logic and separates transient errors (pub.flow:throwExceptionForRetry, requires retries configured on the trigger) from permanent errors (logged, ackStatus=REJECTED). Replace canonicalDoc with a reference to your publishable document type.</value>
+  <value name="node_comment">EXAMPLE TEMPLATE (WfaFlowTemplatesExamples). Trigger handler for a publishable document: reads _env (uuid) for correlation, runs the business logic and separates transient errors (pub.flow:throwExceptionForRetry, requires retries configured on the trigger) from permanent errors (logged, ackStatus=REJECTED). Replace canonicalDoc with a reference to your publishable document type.</value>
   <value name="node_type">service</value>
   <value name="node_subtype">unknown</value>
-  <value name="node_nsName">wfa.templates.messaging:publishableDocHandler</value>
-  <value name="node_pkg">WfaFlowTemplates</value>
+  <value name="node_nsName">templates.messaging:publishableDocHandler</value>
+  <value name="node_pkg">WfaFlowTemplatesExamples</value>
   <value name="is_public">false</value>
 </Values>

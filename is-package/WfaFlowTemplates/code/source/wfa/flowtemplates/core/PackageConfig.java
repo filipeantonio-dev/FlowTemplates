@@ -65,24 +65,14 @@ public final class PackageConfig {
 
     // ------------------------------------------------------------ typed keys
 
-    public boolean governanceEnabled() {
-        return getBoolean("governance.enabled", true);
-    }
-
-    public List<String> governanceMaintainers() {
-        return getList("governance.maintainers");
-    }
-
-    public String governanceReadAcl() {
-        return get("governance.readAcl", null);
-    }
-
     public List<String> blockedTargetPackages() {
         return getList("instantiate.blockedPackages");
     }
 
-    public List<String> allowedCustomPackages() {
-        return getList("custom.allowedPackages");
+    /** Packages allowed to hold templates (empty = any enabled, non-Wm package). */
+    public List<String> allowedTemplatePackages() {
+        List<String> v = getList("templates.allowedPackages");
+        return v.isEmpty() ? getList("custom.allowedPackages") : v;
     }
 
     public String cloneStrategy() {
@@ -91,6 +81,11 @@ public final class PackageConfig {
 
     public String reloadService() {
         return get("clone.reloadService", "wm.server.packages:packageReload");
+    }
+
+    /** Built-in service that loads a package directory present on disk ("Activate Inactive Packages"). */
+    public String activateService() {
+        return get("package.activateService", "wm.server.packages:packageActivate");
     }
 
     // --------------------------------------------------------------- helpers

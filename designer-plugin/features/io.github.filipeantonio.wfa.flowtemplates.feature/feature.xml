@@ -2,7 +2,7 @@
 <feature
       id="io.github.filipeantonio.wfa.flowtemplates.feature"
       label="{fa} WfaFlowTemplates"
-      version="1.0.0.qualifier"
+      version="1.1.4.qualifier"
       provider-name="{fa} filipeantonio-dev">
 
    <description url="https://github.com/filipeantonio-dev/WfaFlowTemplates">

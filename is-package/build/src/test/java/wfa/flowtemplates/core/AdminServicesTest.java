@@ -2,7 +2,6 @@ package wfa.flowtemplates.core;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -16,6 +15,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.After;
@@ -34,8 +34,8 @@ import com.wm.data.IDataFactory;
 import com.wm.data.IDataUtil;
 
 /**
- * Exercises the admin services against a fake "packages" directory that contains a copy of
- * the real WfaFlowTemplates package, a target package and a customer template package.
+ * Exercises the admin services against a fake "packages" directory that contains a copy of the
+ * real WfaFlowTemplates package, a customer template package, a target package and others.
  */
 public class AdminServicesTest {
 
@@ -45,34 +45,44 @@ public class AdminServicesTest {
     private File packages;
     private final List<String> invoked = new ArrayList<String>();
     private boolean failReload;
+    private boolean failActivate;
 
     @Before
     public void setUp() throws Exception {
         packages = tmp.newFolder("packages");
         ServerAPI.stubPackagesDir = packages;
-        copyDir(new File(System.getProperty("wfa.packageDir", "WfaFlowTemplates")).toPath(), new File(packages, "WfaFlowTemplates").toPath());
+        copyDir(new File(System.getProperty("wfa.packageDir", "WfaFlowTemplates")).toPath(),
+                new File(packages, "WfaFlowTemplates").toPath());
         createPackage("MyPkg", true);
         createPackage("Disabled", false);
         createPackage("WmPublic", true);
         createPackage("Default", true);
-        // Customer template package with one template under "templates.custom"
         createPackage("ClientA_Templates", true);
-        File src = new File(packages, "WfaFlowTemplates/ns/wfa/templates/core/tryCatchFinally");
-        File dst = new File(packages, "ClientA_Templates/ns/templates/custom/myTemplate");
-        copyDir(src.toPath(), dst.toPath());
-        write(new File(packages, "ClientA_Templates/ns/templates/node.ndf"), new String(NodeTransformer.folderNdf("templates", "ClientA_Templates"), StandardCharsets.UTF_8));
-        write(new File(packages, "ClientA_Templates/ns/templates/custom/node.ndf"), new String(NodeTransformer.folderNdf("templates.custom", "ClientA_Templates"), StandardCharsets.UTF_8));
-        // An existing service in MyPkg used for conflict tests
-        File existing = new File(packages, "MyPkg/ns/existing/svc");
-        copyDir(src.toPath(), existing.toPath());
+        File starter = new File(System.getProperty("wfa.examplesDir", "../examples/WfaFlowTemplatesExamples"),
+                "ns/templates/core/tryCatchFinally");
+        folder("ClientA_Templates", "templates");
+        folder("ClientA_Templates", "templates.core");
+        folder("ClientA_Templates", "templates.integration");
+        folder("ClientA_Templates", "templates.integration.rest");
+        copyDir(starter.toPath(), new File(packages, "ClientA_Templates/ns/templates/core/myTemplate").toPath());
+        copyDir(starter.toPath(), new File(packages, "ClientA_Templates/ns/templates/integration/rest/restT").toPath());
+        copyDir(starter.toPath(), new File(packages, "ClientA_Templates/ns/templates/rootT").toPath());
+        copyDir(starter.toPath(), new File(packages, "MyPkg/ns/existing/svc").toPath());
 
         invoked.clear();
         failReload = false;
+        failActivate = false;
         Service.stubInvoker = new Service.StubInvoker() {
             public IData invoke(String ifc, String svc, IData input) throws Exception {
-                invoked.add(ifc + ":" + svc + (input == null ? "" : "(" + Pipeline.getString(input, "package", "") + ")"));
+                if (svc.equals("debugLog")) {
+                    return IDataFactory.create();
+                }
+                invoked.add(ifc + ":" + svc + "(" + Pipeline.getString(input, "package", "") + ")");
                 if (failReload && svc.equals("packageReload")) {
                     throw new Exception("reload failed");
+                }
+                if (failActivate && svc.equals("packageActivate")) {
+                    throw new Exception("activate failed");
                 }
                 return IDataFactory.create();
             }
@@ -94,56 +104,41 @@ public class AdminServicesTest {
         IData p = IDataFactory.create();
         AdminServices.getInfo(p);
         assertEquals("true", s(p, "success"));
-        assertEquals("1.0.0", s(p, "packageVersion"));
-        assertEquals("1", s(p, "apiVersion"));
+        assertEquals("1.1.4", s(p, "packageVersion"));
+        assertEquals("2", s(p, "apiVersion"));
         assertEquals("file", s(p, "cloneStrategy"));
-        assertEquals("true", s(p, "governanceEnabled"));
     }
 
     // ---------------------------------------------------------- listTemplates
 
     @Test
-    public void listsBaseTemplatesInCategoryOrder() {
-        IData p = IDataFactory.create();
+    public void listsTemplatesWithNestedCategories() {
+        IData p = Pipeline.doc("templatePackages", "ClientA_Templates, Missing, Disabled, WmPublic, WfaFlowTemplates",
+                "templateRoot", "templates");
         AdminServices.listTemplates(p);
-        assertEquals("true", s(p, "success"));
+        assertEquals(s(p, "message"), "true", s(p, "success"));
         IData[] t = (IData[]) get(p, "templates");
-        assertEquals(4, t.length);
-        assertEquals("wfa.templates.core:batchIterator", s(t[0], "templateService"));
-        assertEquals("wfa.templates.core:tryCatchFinally", s(t[1], "templateService"));
-        assertEquals("api", s(t[2], "category"));
-        assertEquals("messaging", s(t[3], "category"));
-        for (IData d : t) {
-            assertEquals("base", s(d, "source"));
-            assertEquals("WfaFlowTemplates", s(d, "sourcePackage"));
-            assertFalse(s(d, "templateService").startsWith("wfa.templates.admin"));
-        }
-        IData[] inputs = (IData[]) get(t[0], "inputs");
-        assertEquals("items", s(inputs[0], "name"));
-        assertEquals("Document List", s(inputs[0], "type"));
-        assertTrue(s(t[1], "description").contains("tryCatch"));
+        assertEquals(3, t.length);
+        assertEquals("core", s(t[0], "category"));
+        assertEquals("templates.core:myTemplate", s(t[0], "templateService"));
+        assertEquals("general", s(t[1], "category"));
+        assertEquals("integration.rest", s(t[2], "category"));
+        assertEquals("ClientA_Templates", s(t[2], "sourcePackage"));
+        assertEquals("inputData", s(((IData[]) get(t[0], "inputs"))[0], "name"));
+        assertEquals(4, ((String[]) get(p, "warnings")).length);
     }
 
     @Test
-    public void listsCustomTemplatesAndWarnsAboutBadPackages() {
-        IData p = Pipeline.doc("customPackages", "ClientA_Templates, Missing, Disabled, WmPublic");
+    public void adminPackageNeverListsTemplates() {
+        IData p = Pipeline.doc("templatePackages", "WfaFlowTemplates", "templateRoot", "templates");
         AdminServices.listTemplates(p);
-        assertEquals("true", s(p, "success"));
-        IData[] t = (IData[]) get(p, "templates");
-        assertEquals(5, t.length);
-        IData custom = t[4];
-        assertEquals("custom", s(custom, "source"));
-        assertEquals("ClientA_Templates", s(custom, "sourcePackage"));
-        assertEquals("templates.custom:myTemplate", s(custom, "templateService"));
-        assertEquals("custom", s(custom, "category"));
-        assertEquals(3, ((String[]) get(p, "warnings")).length);
+        assertEquals(0, ((IData[]) get(p, "templates")).length);
     }
 
     @Test
-    public void rejectsCustomRootOverlappingBase() {
-        IData p = Pipeline.doc("customPackages", "ClientA_Templates", "customRootNamespace", "wfa.templates.x");
+    public void rejectsRootInsideWfaNamespace() {
+        IData p = Pipeline.doc("templatePackages", "ClientA_Templates", "templateRoot", "wfa.templates.x");
         AdminServices.listTemplates(p);
-        assertEquals("false", s(p, "success"));
         assertEquals("INVALID_INPUT", s(p, "errorCode"));
     }
 
@@ -151,66 +146,54 @@ public class AdminServicesTest {
 
     @Test
     public void returnsTemplateSource() {
-        IData p = Pipeline.doc("templateService", "wfa.templates.core:tryCatchFinally");
+        IData p = Pipeline.doc("templateService", "templates.core:myTemplate", "templateRoot", "templates");
         AdminServices.getTemplateSource(p);
-        assertEquals("true", s(p, "success"));
-        assertTrue(s(p, "nodeNdf").contains("svc_type"));
+        assertEquals(s(p, "message"), "true", s(p, "success"));
+        assertEquals("ClientA_Templates", s(p, "sourcePackage"));
         assertTrue(s(p, "flowXml").contains("<FLOW"));
     }
 
     @Test
-    public void refusesAdminServicesAndNonTemplates() {
-        IData p = Pipeline.doc("templateService", "wfa.templates.admin:getInfo");
-        AdminServices.getTemplateSource(p);
-        assertEquals("TEMPLATE_NOT_FOUND", s(p, "errorCode"));
+    public void refusesNonTemplates() {
+        assertSourceError("wfa.templates.admin:getInfo", "templates");
+        assertSourceError("templates.core:myTemplate", "other");
+        assertSourceError("existing:svc", "templates");
+    }
 
-        p = Pipeline.doc("sourcePackage", "MyPkg", "templateService", "existing:svc");
+    private void assertSourceError(String svc, String root) {
+        IData p = Pipeline.doc("templateService", svc, "templateRoot", root);
         AdminServices.getTemplateSource(p);
-        assertEquals("TEMPLATE_NOT_FOUND", s(p, "errorCode"));
+        assertEquals(svc, "TEMPLATE_NOT_FOUND", s(p, "errorCode"));
     }
 
     // ---------------------------------------------------- instantiateTemplate
 
     @Test
     public void createsServiceAndFolders() throws Exception {
-        IData p = Pipeline.doc("templateService", "wfa.templates.core:tryCatchFinally",
-                "targetPackage", "MyPkg", "targetService", "orders.process:createOrder", "comment", "Ticket ABC-1");
+        IData p = Pipeline.doc("sourcePackage", "ClientA_Templates", "templateService", "templates.core:myTemplate",
+                "templateRoot", "templates", "targetPackage", "MyPkg", "targetService", "orders.process:createOrder",
+                "comment", "Ticket ABC-1");
         AdminServices.instantiateTemplate(p);
         assertEquals(s(p, "message"), "true", s(p, "success"));
-        assertEquals("orders.process:createOrder", s(p, "createdService"));
-        assertEquals("file", s(p, "cloneStrategy"));
         assertTrue(invoked.contains("wm.server.packages:packageReload(MyPkg)"));
-
         File svc = new File(packages, "MyPkg/ns/orders/process/createOrder");
         assertTrue(new File(svc, "flow.xml").isFile());
         ValuesXml ndf = ValuesXml.parse(new File(svc, "node.ndf"));
         assertEquals("orders.process:createOrder", ndf.value("node_nsName"));
         assertEquals("MyPkg", ndf.value("node_pkg"));
         assertTrue(ndf.value("node_comment").startsWith(
-                "Created from template: WfaFlowTemplates/wfa.templates.core:tryCatchFinally\n\nTicket ABC-1"));
-        assertEquals("orders", ValuesXml.parse(new File(packages, "MyPkg/ns/orders/node.ndf")).value("node_nsName"));
-        assertEquals("orders.process", ValuesXml.parse(new File(packages, "MyPkg/ns/orders/process/node.ndf")).value("node_nsName"));
+                "Created from template: ClientA_Templates/templates.core:myTemplate\n\nTicket ABC-1"));
 
-        // Same name again -> TARGET_EXISTS
-        IData again = Pipeline.doc("templateService", "wfa.templates.core:tryCatchFinally",
-                "targetPackage", "MyPkg", "targetService", "orders.process:createOrder");
+        IData again = Pipeline.doc("templateService", "templates.core:myTemplate", "targetPackage", "MyPkg",
+                "targetService", "orders.process:createOrder");
         AdminServices.instantiateTemplate(again);
         assertEquals("TARGET_EXISTS", s(again, "errorCode"));
-    }
-
-    @Test
-    public void clonesCustomTemplates() {
-        IData p = Pipeline.doc("sourcePackage", "ClientA_Templates", "templateService", "templates.custom:myTemplate",
-                "targetPackage", "MyPkg", "targetService", "a:b");
-        AdminServices.instantiateTemplate(p);
-        assertEquals(s(p, "message"), "true", s(p, "success"));
     }
 
     @Test
     public void validatesInputs() {
         assertError("INVALID_INPUT", "MyPkg", "1bad:name");
         assertError("INVALID_INPUT", "MyPkg", "noColon");
-        assertError("INVALID_INPUT", "MyPkg", "class:x");
         assertError("TARGET_PACKAGE_NOT_FOUND", "Nope", "a:b");
         assertError("PACKAGE_DISABLED", "Disabled", "a:b");
         assertError("TARGET_PACKAGE_BLOCKED", "WfaFlowTemplates", "a:b");
@@ -224,67 +207,155 @@ public class AdminServicesTest {
     @Test
     public void rollsBackWhenReloadFails() {
         failReload = true;
-        IData p = Pipeline.doc("templateService", "wfa.templates.core:tryCatchFinally",
-                "targetPackage", "MyPkg", "targetService", "rb.folder:svc");
+        IData p = Pipeline.doc("templateService", "templates.core:myTemplate", "targetPackage", "MyPkg",
+                "targetService", "rb.folder:svc");
         AdminServices.instantiateTemplate(p);
         assertEquals("CLONE_FAILED", s(p, "errorCode"));
         assertFalse(new File(packages, "MyPkg/ns/rb").exists());
     }
 
-    // ------------------------------------------------------------- governance
+    // ----------------------------------------------------------- setup wizard
 
     @Test
-    public void governanceLocksTemplatesEvenWithoutMaintainers() throws Exception {
+    public void listsCandidatePackages() {
+        IData p = IDataFactory.create();
+        AdminServices.listPackages(p);
+        assertEquals(Arrays.asList("ClientA_Templates", "Default", "MyPkg"), Arrays.asList((String[]) get(p, "packages")));
+    }
+
+    @Test
+    public void createsTemplatePackage() throws Exception {
+        IData p = Pipeline.doc("packageName", "Acme_Templates");
+        AdminServices.createTemplatePackage(p);
+        assertEquals(s(p, "message"), "true", s(p, "success"));
+        assertTrue(new File(packages, "Acme_Templates/ns").isDirectory());
+        assertEquals("1.0", ValuesXml.parse(new File(packages, "Acme_Templates/manifest.v3")).value("version"));
+        assertTrue(invoked.contains("wm.server.packages:packageActivate(Acme_Templates)"));
+
+        IData again = Pipeline.doc("packageName", "Acme_Templates");
+        AdminServices.createTemplatePackage(again);
+        assertEquals("PACKAGE_EXISTS", s(again, "errorCode"));
+
+        IData bad = Pipeline.doc("packageName", "1bad");
+        AdminServices.createTemplatePackage(bad);
+        assertEquals("INVALID_INPUT", s(bad, "errorCode"));
+
+        IData wm = Pipeline.doc("packageName", "WmMine");
+        AdminServices.createTemplatePackage(wm);
+        assertEquals("TARGET_PACKAGE_BLOCKED", s(wm, "errorCode"));
+    }
+
+    @Test
+    public void rollsBackPackageWhenActivationFails() {
+        failActivate = true;
+        IData p = Pipeline.doc("packageName", "Broken_Templates");
+        AdminServices.createTemplatePackage(p);
+        assertEquals("PACKAGE_CREATE_FAILED", s(p, "errorCode"));
+        assertFalse(new File(packages, "Broken_Templates").exists());
+    }
+
+    @Test
+    public void preparesTemplateRootOnce() throws Exception {
+        IData p = Pipeline.doc("targetPackage", "MyPkg", "templateRoot", "CustomTemplates.Core");
+        AdminServices.prepareTemplateRoot(p);
+        assertEquals(s(p, "message"), "true", s(p, "success"));
+        assertEquals(Arrays.asList("CustomTemplates", "CustomTemplates.Core"), Arrays.asList((String[]) get(p, "created")));
+        assertEquals("CustomTemplates.Core",
+                ValuesXml.parse(new File(packages, "MyPkg/ns/CustomTemplates/Core/node.ndf")).value("node_nsName"));
+        assertEquals(1, count("wm.server.packages:packageReload(MyPkg)"));
+        File[] children = new File(packages, "MyPkg/ns/CustomTemplates/Core").listFiles();
+        assertEquals(1, children.length); // node.ndf only: no services are created
+
+        IData again = Pipeline.doc("targetPackage", "MyPkg", "templateRoot", "CustomTemplates.Core");
+        AdminServices.prepareTemplateRoot(again);
+        assertEquals(0, ((String[]) get(again, "created")).length);
+        assertEquals(1, count("wm.server.packages:packageReload(MyPkg)"));
+
+        IData svc = Pipeline.doc("targetPackage", "MyPkg", "templateRoot", "existing.svc");
+        AdminServices.prepareTemplateRoot(svc);
+        assertEquals("TARGET_EXISTS", s(svc, "errorCode"));
+    }
+
+    @Test
+    public void designerSavedTemplateKeepsDesignerFormat() throws Exception {
+        String designer = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Values version=\"2.0\">\n"
+                + "  <value name=\"svc_type\">flow</value>\n  <value name=\"check_internal_acls\">no</value>\n"
+                + "  <value name=\"node_acl\">Developers</value>\n  <value name=\"is_public\">false</value>\n</Values>\n";
+        ValuesXml out = ValuesXml.parse(NodeTransformer.transformServiceNdf(designer.getBytes(StandardCharsets.UTF_8),
+                "P", "templates:t", "Q", "a:b", "c"));
+        assertNull(out.value("node_nsName"));
+        assertNull(out.value("node_pkg"));
+        assertEquals("no", out.value("check_internal_acls"));
+        assertNull(out.value("node_acl"));
+        assertTrue(out.value("node_comment").startsWith(NodeTransformer.COMMENT_PREFIX));
+    }
+
+    @Test
+    public void designer121FormatIsListedAndCloned() throws Exception {
+        String base = "ClientA_Templates/ns/templates/v121";
+        write(new File(packages, base + "/node.idf"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Values version=\"2.0\">\n</Values>\n");
+        String ndf = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Values version=\"2.0\">\n"
+                + "  <value name=\"svc_type\">flow</value>\n  <value name=\"svc_subtype\">wmflow</value>\n"
+                + "  <value name=\"check_internal_acls\">no</value>\n</Values>\n";
+        write(new File(packages, base + "/svc/node.ndf"), ndf);
+        write(new File(packages, base + "/svc/flow.xml"), "<FLOW VERSION=\"3.2\" CLEANUP=\"true\">\n</FLOW>\n");
+        write(new File(packages, base + "/svc/flow.flow"), "interface templates.v121\nservice svc\nproperties {\n}\n{\n}\n");
+
+        IData list = Pipeline.doc("templatePackages", "ClientA_Templates", "templateRoot", "templates");
+        AdminServices.listTemplates(list);
+        boolean found = false;
+        for (IData t : (IData[]) get(list, "templates")) {
+            found |= "templates.v121:svc".equals(s(t, "templateService"));
+        }
+        assertTrue("idf-only folder must be walked", found);
+
+        IData p = Pipeline.doc("templateService", "templates.v121:svc", "targetPackage", "MyPkg",
+                "targetService", "fresh.folder:copy");
+        AdminServices.instantiateTemplate(p);
+        assertEquals(s(p, "message"), "true", s(p, "success"));
+        File svc = new File(packages, "MyPkg/ns/fresh/folder/copy");
+        String src = new String(Files.readAllBytes(new File(svc, "flow.flow").toPath()), StandardCharsets.UTF_8);
+        assertTrue(src, src.startsWith("interface fresh.folder\nservice copy\n"));
+        assertEquals(ndf, new String(Files.readAllBytes(new File(svc, "node.ndf").toPath()), StandardCharsets.UTF_8));
+        assertTrue(new File(svc, "flow.xml").isFile());
+
+        IData source = Pipeline.doc("templateService", "templates.v121:svc", "templateRoot", "templates");
+        AdminServices.getTemplateSource(source);
+        assertTrue(s(source, "flowSource").startsWith("interface templates.v121"));
+    }
+
+    // ---------------------------------------------------------------- startup
+
+    @Test
+    public void startupSetsExecuteAclsOncePerVersion() throws Exception {
         AdminServices.onStartup(IDataFactory.create());
-        assertNotNull(UserManager.getGroup(Governance.GROUP));
-        assertTrue(UserManager.getGroup(Governance.GROUP).members.isEmpty());
-        assertNotNull(ACLManager.getGroup(Governance.ACL));
-        assertEquals(Governance.ACL, ACLManager.WRITE.get("wfa.templates.core:tryCatchFinally"));
-        assertEquals(Governance.ACL, ACLManager.WRITE.get("wfa.templates.admin"));
         assertEquals("Developers", ACLManager.EXECUTE.get("wfa.templates.admin:listTemplates"));
-        assertEquals("Administrators", ACLManager.EXECUTE.get("wfa.templates.admin:applyGovernance"));
-        assertTrue(Governance.markerFile().isFile());
-        assertTrue(ACLManager.SAVED.contains("aclwrite.cnf"));
+        assertEquals("Developers", ACLManager.EXECUTE.get("wfa.templates.admin:prepareTemplateRoot"));
+        assertEquals("Internal", ACLManager.EXECUTE.get("wfa.templates.admin:onStartup"));
         assertTrue(ACLManager.SAVED.contains("aclmap_sm.cnf"));
-        assertTrue(ACLManager.SAVED.contains("acls.cnf"));
-        assertEquals(Governance.GROUP, ((com.wm.app.b2b.server.Group[]) ACLManager.ACLS.get(Governance.ACL))[0].getName());
-
-        // Second startup: not reapplied (manual changes are kept)
-        ACLManager.WRITE.remove("wfa.templates.core:tryCatchFinally");
-        AdminServices.onStartup(IDataFactory.create());
-        assertNull(ACLManager.WRITE.get("wfa.templates.core:tryCatchFinally"));
-    }
-
-    @Test
-    public void governanceAddsExistingMaintainersOnly() throws Exception {
-        UserManager.USERS.add("filipe");
-        write(new File(packages, "WfaFlowTemplates/config/wfaflowtemplates.properties"),
-                "governance.maintainers=filipe, ghost\n");
-        IData p = Pipeline.doc("mode", "apply");
-        AdminServices.applyGovernance(p);
-        assertEquals("true", s(p, "success"));
-        assertTrue(UserManager.getGroup(Governance.GROUP).members.contains("filipe"));
-        assertEquals(1, UserManager.getGroup(Governance.GROUP).members.size());
-        assertTrue(((String[]) get(p, "warnings"))[0].contains("ghost"));
-
-        IData r = Pipeline.doc("mode", "remove");
-        AdminServices.applyGovernance(r);
-        assertNull(ACLManager.WRITE.get("wfa.templates.core:tryCatchFinally"));
-    }
-
-    @Test
-    public void governanceDisabled() throws Exception {
-        write(new File(packages, "WfaFlowTemplates/config/wfaflowtemplates.properties"), "governance.enabled=false\n");
-        AdminServices.onStartup(IDataFactory.create());
-        assertNull(UserManager.getGroup(Governance.GROUP));
         assertTrue(ACLManager.WRITE.isEmpty());
+        assertTrue(Governance.markerFile().isFile());
+
+        ACLManager.EXECUTE.remove("wfa.templates.admin:listTemplates");
+        AdminServices.onStartup(IDataFactory.create());
+        assertNull(ACLManager.EXECUTE.get("wfa.templates.admin:listTemplates"));
     }
 
     // --------------------------------------------------------------- helpers
 
+    private int count(String call) {
+        int n = 0;
+        for (String c : invoked) {
+            if (c.equals(call)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     private void assertError(String code, String targetPackage, String targetService) {
-        IData p = Pipeline.doc("templateService", "wfa.templates.core:tryCatchFinally",
-                "targetPackage", targetPackage, "targetService", targetService);
+        IData p = Pipeline.doc("templateService", "templates.core:myTemplate", "targetPackage", targetPackage,
+                "targetService", targetService);
         AdminServices.instantiateTemplate(p);
         assertEquals(targetPackage + "/" + targetService + ": " + s(p, "message"), code, s(p, "errorCode"));
         assertEquals("false", s(p, "success"));
@@ -296,6 +367,11 @@ public class AdminServicesTest {
         write(new File(dir, "manifest.v3"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Values version=\"2.0\">\n"
                 + "  <value name=\"enabled\">" + (enabled ? "yes" : "no") + "</value>\n"
                 + "  <value name=\"version\">1.0</value>\n</Values>\n");
+    }
+
+    private void folder(String pkg, String ns) throws IOException {
+        write(new File(packages, pkg + "/ns/" + ns.replace('.', '/') + "/node.ndf"),
+                new String(NodeTransformer.folderNdf(ns, pkg), StandardCharsets.UTF_8));
     }
 
     private static void write(File f, String content) throws IOException {

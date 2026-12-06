@@ -49,6 +49,13 @@ public class InternalTemplateCloner implements TemplateCloner {
         }
     }
 
+    public void cloneBatch(List<TemplateCloner.Request> requests, String targetPackage, List<String> warnings)
+            throws FlowTemplatesException {
+        for (TemplateCloner.Request r : requests) {
+            cloneTemplate(r.template, targetPackage, r.targetService, r.comment, warnings);
+        }
+    }
+
     /** To be implemented from the spike results (reflection only). */
     private void registerNode(String targetPackage, String targetService) throws Exception {
         throw new UnsupportedOperationException("Not implemented yet");
