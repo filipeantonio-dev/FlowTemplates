@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<!--
+  {fa} WfaFlowTemplates - Designer plug-in.
+
+  The "Flow Templates" menu is contributed to every popup menu (popup:org.eclipse.ui.popup.any)
+  and shown only when the selection is ONE IS package or folder (TargetPropertyTester), so it
+  works in the Package Navigator (remote IS) and in Local Service Development projects.
+  Once the Phase 0 spike records the Package Navigator view ID, the locationURI can be narrowed.
+-->
+<plugin>
+
+   <!-- Preferences -->
+   <extension point="org.eclipse.ui.preferencePages">
+      <page
+            id="io.github.filipeantonio.wfa.flowtemplates.preferences"
+            name="WfaFlowTemplates"
+            class="io.github.filipeantonio.wfa.flowtemplates.prefs.FlowTemplatesPreferencePage">
+         <keywordReference id="io.github.filipeantonio.wfa.flowtemplates.keywords"/>
+      </page>
+   </extension>
+   <extension point="org.eclipse.ui.keywords">
+      <keyword
+            id="io.github.filipeantonio.wfa.flowtemplates.keywords"
+            label="webMethods flow template integration server IS">
+      </keyword>
+   </extension>
+   <extension point="org.eclipse.core.runtime.preferences">
+      <initializer class="io.github.filipeantonio.wfa.flowtemplates.prefs.PreferenceInitializer"/>
+   </extension>
+
+   <!-- Visibility test -->
+   <extension point="org.eclipse.core.expressions.propertyTesters">
+      <propertyTester
+            id="io.github.filipeantonio.wfa.flowtemplates.targetTester"
+            namespace="io.github.filipeantonio.wfa.flowtemplates"
+            properties="isTemplateTarget"
+            type="java.lang.Object"
+            class="io.github.filipeantonio.wfa.flowtemplates.ui.TargetPropertyTester">
+      </propertyTester>
+   </extension>
+
+   <!-- Context menu -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution
+            allPopups="true"
+            locationURI="popup:org.eclipse.ui.popup.any?after=additions">
+         <menu
+               id="io.github.filipeantonio.wfa.flowtemplates.menu"
+               label="Flow Templates">
+            <dynamic
+                  id="io.github.filipeantonio.wfa.flowtemplates.dynamic"
+                  class="io.github.filipeantonio.wfa.flowtemplates.ui.FlowTemplatesMenu">
+            </dynamic>
+            <visibleWhen checkEnabled="false">
+               <with variable="selection">
+                  <and>
+                     <count value="1"/>
+                     <iterate ifEmpty="false" operator="and">
+                        <test
+                              property="io.github.filipeantonio.wfa.flowtemplates.isTemplateTarget"
+                              forcePluginActivation="true">
+                        </test>
+                     </iterate>
+                  </and>
+               </with>
+            </visibleWhen>
+         </menu>
+      </menuContribution>
+   </extension>
+
+</plugin>

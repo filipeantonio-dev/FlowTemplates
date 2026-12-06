@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feature
+      id="io.github.filipeantonio.wfa.flowtemplates.feature"
+      label="{fa} WfaFlowTemplates"
+      version="1.0.0.qualifier"
+      provider-name="{fa} filipeantonio-dev">
+
+   <description url="https://github.com/filipeantonio-dev/WfaFlowTemplates">
+      Create webMethods Flow Services from templates (base and your own) directly from the Designer Package Navigator.
+Requires the WfaFlowTemplates package on the Integration Server.
+Community project, not affiliated with IBM or Software AG.
+   </description>
+
+   <copyright url="https://github.com/filipeantonio-dev/WfaFlowTemplates">
+      Copyright (c) 2026 Filipe Antonio ({fa})
+   </copyright>
+
+   <license url="https://github.com/filipeantonio-dev/WfaFlowTemplates/blob/main/LICENSE">
+      MIT License. See https://github.com/filipeantonio-dev/WfaFlowTemplates/blob/main/LICENSE
+   </license>
+
+   <plugin
+         id="io.github.filipeantonio.wfa.flowtemplates"
+         version="0.0.0"
+         unpack="false"/>
+
+</feature>

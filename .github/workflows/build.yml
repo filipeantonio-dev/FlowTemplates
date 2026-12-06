@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   is-package:
-    name: IS package (Java 8 bytecode, stubs)
+    name: IS package + Designer plug-in
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +28,9 @@ jobs:
 
       - name: Generated IS metadata is up to date
         run: python3 tools/gen_is_metadata.py --check
+
+      - name: Versions are aligned
+        run: python3 tools/check_versions.py
 
       - name: XML files are well-formed
         run: |
@@ -59,6 +62,17 @@ jobs:
         with:
           name: is-packages
           path: dist/*.zip
+
+      - name: Embed IS package in the Designer plug-in
+        run: cp dist/WfaFlowTemplates.zip designer-plugin/plugins/io.github.filipeantonio.wfa.flowtemplates/resources/WfaFlowTemplates.zip
+
+      - name: Build Designer plug-in, feature and update site (Tycho) + core tests
+        run: mvn -B -ntp -f designer-plugin/pom.xml verify
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: designer-update-site
+          path: designer-plugin/repository/target/*.zip
 
   designer-diagnostics:
     name: Spike Designer diagnostics plug-in (Tycho)

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  {fa} WfaFlowTemplates - Designer plug-in build (Maven Tycho).
+
+    python3 tools/package_is.py is-package/WfaFlowTemplates \
+        designer-plugin/plugins/io.github.filipeantonio.wfa.flowtemplates/resources/WfaFlowTemplates.zip
+    mvn -f designer-plugin/pom.xml verify
+
+  Output: repository/target/io.github.filipeantonio.wfa.flowtemplates.repository-<version>.zip (p2 update site)
+  Requires Maven 3.9+ and JDK 17+ to run; bundles target Java 11 (Designer 10.7+).
+
+  Target platform: ${eclipse.repo}. Must be the Eclipse release of the OLDEST supported Designer
+  (spike item 6) so the generated version ranges are satisfiable there.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>io.github.filipeantonio.wfa</groupId>
+  <artifactId>wfa-flowtemplates-designer-parent</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>{fa} WfaFlowTemplates - Designer plug-in</name>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <tycho.version>4.0.8</tycho.version>
+    <eclipse.repo>https://download.eclipse.org/releases/2020-06/</eclipse.repo>
+  </properties>
+
+  <modules>
+    <module>core-tests</module>
+    <module>plugins/io.github.filipeantonio.wfa.flowtemplates</module>
+    <module>features/io.github.filipeantonio.wfa.flowtemplates.feature</module>
+    <module>repository</module>
+  </modules>
+
+  <repositories>
+    <repository>
+      <id>eclipse</id>
+      <layout>p2</layout>
+      <url>${eclipse.repo}</url>
+    </repository>
+  </repositories>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.eclipse.tycho</groupId>
+        <artifactId>tycho-maven-plugin</artifactId>
+        <version>${tycho.version}</version>
+        <extensions>true</extensions>
+      </plugin>
+      <plugin>
+        <groupId>org.eclipse.tycho</groupId>
+        <artifactId>target-platform-configuration</artifactId>
+        <version>${tycho.version}</version>
+        <configuration>
+          <executionEnvironment>JavaSE-11</executionEnvironment>
+          <environments>
+            <environment><os>win32</os><ws>win32</ws><arch>x86_64</arch></environment>
+            <environment><os>linux</os><ws>gtk</ws><arch>x86_64</arch></environment>
+            <environment><os>macosx</os><ws>cocoa</ws><arch>x86_64</arch></environment>
+          </environments>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.eclipse.tycho</groupId>
+        <artifactId>tycho-compiler-plugin</artifactId>
+        <version>${tycho.version}</version>
+        <configuration>
+          <encoding>UTF-8</encoding>
+          <release>11</release>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.eclipse.tycho</groupId>
+        <artifactId>tycho-packaging-plugin</artifactId>
+        <version>${tycho.version}</version>
+        <configuration>
+          <format>'v'yyyyMMdd-HHmm</format>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

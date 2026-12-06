@@ -6,9 +6,9 @@
 
 | Component | Status |
 |---|---|
-| IS package `WfaFlowTemplates` (templates + admin services) | **Phase 1 – implemented, pending validation on a real IS** |
+| IS package `WfaFlowTemplates` (templates + admin services) | Implemented, unit-tested – **pending validation on a real IS** (spike) |
+| Designer plug-in `io.github.filipeantonio.wfa.flowtemplates` | Implemented, core unit-tested – **pending validation in Designer** (spike) |
 | Phase 0 spike tools (`spike/`) | Ready to run |
-| Designer plug-in `io.github.filipeantonio.wfa.flowtemplates` | Phase 2 – not started |
 
 ---
 
@@ -53,7 +53,20 @@ The ZIP has the package content at its root (`manifest.v3`, `ns/`, `code/`, …)
 
 ### Designer plug-in
 
-Phase 2. Will be installed from an update site (*Help → Install New Software*).
+1. Download `io.github.filipeantonio.wfa.flowtemplates.repository.zip` from [Releases](https://github.com/filipeantonio-dev/WfaFlowTemplates/releases).
+2. Designer → **Help → Install New Software → Add… → Archive…** → select the ZIP.
+3. Select **{fa} WfaFlowTemplates**, finish the wizard and restart Designer.
+4. **Window → Preferences → WfaFlowTemplates**: add a connection profile for each Integration Server and press **Test connection**.
+
+The plug-in embeds the matching `WfaFlowTemplates.zip`: *Preferences → WfaFlowTemplates → Save package ZIP…* gives you the package to install on a server.
+
+### Using it
+
+Right-click a **package** or **folder** in the Package Navigator → **Flow Templates** → pick a template. The dialog shows the template's origin, description and input/output signature; enter the service name (validated as you type) and press **Create**.
+
+* The first time, the menu shows *Loading templates…*; open it again a moment later. The list is cached for 60 s; **Refresh Templates** clears it (e.g. after adding a custom template).
+* The menu is disabled in `WfaFlowTemplates` and `Wm*` packages.
+* Errors (server unreachable, wrong password, missing Developers ACL, package not installed, untrusted certificate) are shown with **Show details…**, with a shortcut to the preferences.
 
 ---
 
@@ -76,7 +89,7 @@ Phase 2. Will be installed from an update site (*Help → Install New Software*)
 1. Create a package, e.g. `ClientA_Templates`.
 2. Put Flow services under a root folder, e.g. `templates.integration:myPattern`. The first subfolder is the category shown in the menu (`integration`).
 3. The root **cannot** be `wfa.templates` or below it.
-4. In the Designer plug-in preferences (Phase 2), or in the `customPackages` / `customRootNamespace` inputs of `listTemplates`, list your packages (comma separated) and the root (default `templates`).
+4. In the Designer plug-in preferences (*Custom templates*), or in the `customPackages` / `customRootNamespace` inputs of `listTemplates`, list your packages (comma separated) and the root (default `templates`).
 
 Fill in the service *Comments*: they are shown as the template description.
 
@@ -118,9 +131,19 @@ Every creation is logged: `[WfaFlowTemplates] <user> created <package>/<service>
 
 ---
 
-## Local Service Development
+## Designer plug-in details
 
-`getTemplateSource` returns a template's files so the Designer plug-in (Phase 2) can write the new service straight into your LSD project (and therefore into Git) instead of creating it on a server.
+**Connection profiles.** One per Integration Server: protocol, host, port, user, password, timeouts (connect 3 s, read 10 s, create 30 s). Fill in **Designer server alias** with the server name shown in the Package Navigator: that profile is then used for that server; otherwise the default profile is used. The dialog always shows which server a service will be created on. Passwords are stored in **Eclipse Secure Storage**, never in plain preferences.
+
+**HTTPS with self-signed certificates.** Certificates trusted by Designer's JVM are always accepted. For an internal self-signed certificate, tick *Allow self-signed HTTPS certificate* in the profile and press *Test connection*: you are shown the certificate's SHA-256 fingerprint and asked to trust it. It is then **pinned**: if the certificate changes, the connection is refused until you clear the fingerprint (protects against man-in-the-middle).
+
+**Compatibility.** The plug-in checks the admin API version of the server package (`getInfo`) and tells you whether to update the plug-in or the package.
+
+**Local Service Development.** When the selected package/folder is part of a workspace project (a directory with `manifest.v3` and `ns/`), the new service is written **into the workspace** (and therefore into Git), not onto a server: the plug-in reads the template with `getTemplateSource` and applies the same transformation as the server. Commit it with your changes.
+
+**After creation (remote mode)** the plug-in tries to refresh the Navigator; opening the new service in the editor automatically depends on Designer internals and is enabled once validated (spike item 3). Until then, open it from the Navigator.
+
+**Installing the server package from Designer.** Not automated on purpose: the IS has no supported service to upload a package over HTTP, and a Designer button that installs packages (which change ACLs) would be a governance risk. Use *Save package ZIP…* and *Install Inbound Releases*.
 
 ---
 
@@ -136,13 +159,18 @@ Only versions listed here have been validated. Target: IS/Designer 10.15 and lat
 
 ## Building
 
-Requirements: JDK 17+, Maven 3.9+, Python 3.8+.
+Requirements: JDK 17+, Maven 3.9+, Python 3.8+, internet access to Maven Central and download.eclipse.org.
 
 ```bash
 python3 tools/gen_is_metadata.py            # regenerate node.ndf/java.frag after changing admin.java or tools/templates.json
-mvn -f is-package/pom.xml install           # compile (Java 8 bytecode, public API stubs) + unit tests
+python3 tools/check_versions.py             # all versions aligned (manifest.v3, poms, MANIFEST.MF, feature, category)
+mvn -f is-package/pom.xml install           # IS package: compile (Java 8 bytecode, public API stubs) + unit tests
 python3 tools/package_is.py is-package/WfaFlowTemplates dist/WfaFlowTemplates.zip
+cp dist/WfaFlowTemplates.zip designer-plugin/plugins/io.github.filipeantonio.wfa.flowtemplates/resources/
+mvn -f designer-plugin/pom.xml verify       # plug-in (Java 11), feature, update site + core unit tests
 ```
+
+Releases: push a tag `vX.Y.Z` equal to the version in `manifest.v3`; the `release` workflow publishes `WfaFlowTemplates.zip`, the update site ZIP and `SHA256SUMS.txt`.
 
 Against a local IS installation instead of the stubs: `mvn -f is-package/pom.xml install -Plocal-is -Dwm.home=C:/SoftwareAG`.
 
@@ -153,6 +181,10 @@ is-package/
   WfaFlowTemplates/        IS package (manifest.v3, ns/, code/source, config/, pub/)
   stubs/                   compile-only stubs of the public IS Java API (never shipped)
   build/                   Maven module that compiles into code/classes + unit tests
+designer-plugin/
+  plugins/io.github.filipeantonio.wfa.flowtemplates/   the plug-in (core/ = plain Java, ui/ + prefs/ = Eclipse)
+  features/ , repository/  Tycho feature and p2 update site
+  core-tests/              plain-Java unit tests of the plug-in core
 spike/                     Phase 0 tools (IS probe package + Designer diagnostics plug-in)
 tools/                     metadata generator, template signatures, packaging
 docs/                      spike guide/results, test plan
@@ -163,6 +195,7 @@ Notes for contributors:
 * Admin service logic lives in `code/source/wfa/flowtemplates/core`; the IS Java services in `wfa/templates/admin.java` are one-line delegates. Signatures are declared in the standard `// [i]` / `// [o]` comments and turned into `node.ndf` by `tools/gen_is_metadata.py` (CI fails if they are out of date).
 * Template `flow.xml` files must be validated in Designer. Whenever Designer saves a template differently, commit Designer's version.
 * No IBM/Software AG JARs are committed or downloaded by the build.
+* The plug-in's `core` package must not import Eclipse classes (it is unit-tested as plain Java). Everything that touches Designer internals lives in `ui/DesignerBridge.java` and uses reflection only.
 
 ---
 

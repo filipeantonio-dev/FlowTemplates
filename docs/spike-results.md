@@ -188,6 +188,18 @@ From the diagnostics report (`org.eclipse.platform`). The oldest one becomes the
 
 ---
 
+## Where the results go in the code
+
+| Spike item | Update |
+|---|---|
+| 0 | Designer-saved `flow.xml`/`node.ndf` for templates; `tools/gen_is_metadata.py` if Java service metadata differs |
+| 1 | `InternalTemplateCloner.registerNode` and default `clone.strategy` in `config/wfaflowtemplates.properties` |
+| 2 | `DesignerBridge` getter arrays; `plugin.xml` `locationURI` (narrow from `popup:org.eclipse.ui.popup.any`) |
+| 3 | `DesignerBridge.REFRESH_COMMANDS` and `DesignerBridge.openService` |
+| 4 | `SelectionContextResolver.resolveLocal` (package directory detection) |
+| 6 | `eclipse.repo` in `designer-plugin/pom.xml` and `spike/designer-diagnostics/pom.xml` |
+| 7 | Candidate method arrays in `Governance.java` |
+
 ## Conclusions
 
 - Clone strategy: 
