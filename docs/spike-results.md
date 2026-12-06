@@ -6,11 +6,11 @@
 
 | | Version A | Version B |
 |---|---|---|
-| Integration Server (version + fix level) | | |
-| Designer (version) | | |
-| Eclipse platform (`org.eclipse.platform`) | | |
-| Java (IS / Designer) | | |
-| Date / who | | |
+| Integration Server (version + fix level) | (10.15 – pending) | 12.1.0.0 build 938 |
+| Designer (version) | (10.15 – pending) | 12.1 |
+| Eclipse platform (`org.eclipse.platform`) | | 4.39.0.v20260226-0420 |
+| Java (IS / Designer) | | 21 / 21.0.12 |
+| Date / who | | 2026-12-06, Filipe + Claude (local IS/Designer) |
 
 ---
 
@@ -55,11 +55,17 @@ The admin services' `node.ndf`/`java.frag` and the 4 template `flow.xml` files w
 
 | Check | A | B | Notes / fixes made |
 |---|---|---|---|
-| Package loads without errors | | | |
-| Templates open and render correctly | | | |
-| Admin services open (signature + source) | | | |
-| `flow.xml` structure matches Designer | | | |
-| Java service metadata matches Designer (`shared.frag`?) | | | |
+| Package loads without errors | | ✅ | Install Inbound Releases, activated |
+| Templates open and render correctly | | ✅ | Clone of tryCatchFinally opened in the Flow editor: labels, EXIT-ON, comments correct |
+| Admin services open (signature + source) | | – | not checked in the editor; services run correctly |
+| `flow.xml` structure matches Designer | | ✅ | Compared with WmPublic `pub.client:soapHTTP` (grepFlows/readNodeFiles): same MAPSET/SEQUENCE NAME/BRANCH format |
+| Java service metadata matches Designer (`shared.frag`?) | | – | not needed at runtime; check when editing admin.java in Designer |
+
+**Runtime findings (fixed in the templates):**
+- `MAPCOPY` from a document-reference path (`/lastError;4;0;pub.event:exceptionInfo/error;1;0`) is **not** resolved at runtime; `/lastError;2;0/error;1;0` works. Variable substitution (`%lastError/error%`, `VARIABLES="true"`) works.
+- A failure signaled by an **EXIT** step (by label or `$parent`) does **not** populate `pub.flow:getLastError`; a service exception does.
+- A failed `SEQUENCE` (exit on FAILURE) **rolls back** its pipeline changes: anything the `catch` or `finally` needs (correlationId, HTTP 400 decision) must be set before `try`.
+- Inputs mapped into an INVOKE stay in the pipeline unless dropped in the OUTPUT map.
 
 ---
 
@@ -83,11 +89,11 @@ Check: `success=true`; the service is invocable immediately; after *Refresh* it 
 
 | Strategy | Works on A? | Works on B? | Classes / services / signatures | Side effects |
 |---|---|---|---|---|
-| C – file + package reload | | | | |
-| A – internal API | | | | |
-| B – built-in services | | | | |
+| C – file + package reload | | ✅ 12.1 | `wm.server.packages:packageReload` (input `package`) | Target package reloaded; new service invocable immediately; Designer needs a Navigator refresh |
+| A – internal API | | not investigated | | |
+| B – built-in services | | not investigated | | |
 
-**Decision:** default `clone.strategy` = ______ . If A or B works on both versions, implement it in `InternalTemplateCloner.registerNode` (reflection only) and switch the default to `auto`.
+**Decision:** default `clone.strategy` = **file** (validated on 12.1; re-check on 10.15). If A or B works on both versions, implement it in `InternalTemplateCloner.registerNode` (reflection only) and switch the default to `auto`.
 
 ---
 
@@ -105,15 +111,17 @@ The report is copied to the clipboard; paste each one below (or attach as files 
 
 | | Package (remote) | Folder (remote) | Package (LSD) | Folder (LSD) |
 |---|---|---|---|---|
-| Active part ID (view ID) | | | | |
-| Element class | | | | |
-| Adapts to `IResource`? (project/path) | | | | |
-| Getter for server alias | | | | |
-| Getter for package name | | | | |
-| Getter for folder full name | | | | |
-| How to tell LSD from remote | | | | |
+| Active part ID (view ID) | `com.webmethods.sdev.ui.navigator.PackageNavigator` | same | – | – |
+| Element class | `com.webmethods.sdev.ui.navigator.model.ISPackageNode` | `...model.ISFolderNode` | – | – |
+| Adapts to `IResource`? (project/path) | no | no | – | – |
+| Getter for server alias | `getServerName()` (`_local`) | same | | |
+| Getter for package name | `getPackageName()` | same | | |
+| Getter for folder full name | `getFullNSName()` (`""` for package) | `getFullNSName()` | | |
+| How to tell LSD from remote | `isLocalDevPackage()` on the package node | `getPackageNode().isLocalDevPackage()` | | |
 
-`menuContribution` locationURI to use: `popup:________________`
+Also: `isPackageNode()`, `isFolderNode()`, `isService()`, `refreshNode()`, `getChildFolderByName(String)`, `getChildLeafByName(String)`. (Designer 12.1; LSD columns pending.)
+
+`menuContribution` locationURI to use: `popup:com.webmethods.sdev.ui.navigator.popupmenu?after=additions`
 
 ---
 
@@ -123,9 +131,9 @@ From the diagnostics report (commands, views, editors sections):
 
 | Need | Command ID / API found | Works on A? | Works on B? |
 |---|---|---|---|
-| Refresh a server / package in the Navigator | | | |
-| Open a Flow service in its editor | | | |
-| Flow editor ID | | | |
+| Refresh a server / package in the Navigator | `org.eclipse.ui.file.refresh` (F5) with the node selected; `refreshNode()` alone does not reload children | | ✅ (F5) |
+| Open a Flow service in its editor | double-click in the Navigator (not automated) | | – |
+| Flow editor ID | `com.webmethods.sdev.floweditor.MultiPageFlowEditor` | | ✅ |
 
 If nothing works, the plugin will show "Created … – press Refresh on the server" (graceful degradation, already planned).
 
@@ -150,7 +158,7 @@ On an LSD project: workspace project name pattern, where `ns/` lives inside it, 
 
 Does the Flow editor offer native TRY/CATCH/FINALLY steps on both versions? If yes, create one and save it with `readNodeFiles` output here, so `tryCatchFinallyNative` can be added.
 
-**Result:** A: ___  B: ___  (element names: ______)
+**Result:** A: ___  B: **yes** – the 12.1 Flow palette has TRY-CATCH, TRY-FINALLY, CATCH and FINALLY (element names not captured yet). The classic SEQUENCE pattern is kept for 10.x compatibility.
 
 ---
 
@@ -160,7 +168,7 @@ Does the Flow editor offer native TRY/CATCH/FINALLY steps on both versions? If y
 
 From the diagnostics report (`org.eclipse.platform`). The oldest one becomes the Tycho target platform of the plugin (`designer-plugin/target-platform`).
 
-**Result:** A: ______  B: ______  → target platform: ______
+**Result:** A: ______  B: **4.39** (2026-03)  → target platform: 2020-06 until A is measured
 
 ---
 
@@ -180,9 +188,9 @@ From the diagnostics report (`org.eclipse.platform`). The oldest one becomes the
 
 | Check | A | B | Notes |
 |---|---|---|---|
-| Group/ACL created automatically | | | |
-| Write ACL set on templates | | | |
-| Execute ACLs set on admin services | | | |
+| Group/ACL created automatically | | ✅ | |
+| Write ACL set on templates | | ✅ | `aclProbe`: `getWriteAclGroup = FlowTemplateWriteACL`, inherited down the tree |
+| Execute ACLs set on admin services | | ✅ | `listTemplates` → Developers |
 | `Developers`-only user cannot save template | | | |
 | Clone works and is editable | | | |
 | Maintainer can save template | | | |
@@ -206,9 +214,9 @@ From the diagnostics report (`org.eclipse.platform`). The oldest one becomes the
 
 ## Conclusions
 
-- Clone strategy: 
-- Plugin selection/menu approach: 
-- Refresh/open editor: 
-- LSD approach: 
-- Tycho target platform: 
-- Changes made to the code as a result of this spike: 
+- Clone strategy: `file` (package reload) works on 12.1.
+- Plugin selection/menu approach: Navigator popup `com.webmethods.sdev.ui.navigator.popupmenu`; nodes read by reflection with the getters above. End-to-end test on 12.1: menu → Core → tryCatchFinally → dialog (live validation) → Create → service created and opens in the Flow editor.
+- Refresh/open editor: Navigator Refresh command on the node; opening stays manual (double-click).
+- LSD approach: pending (no LSD project tested).
+- Tycho target platform: 2020-06 until 10.15 is measured.
+- Changes made to the code as a result of this spike: Governance API names and ACL persistence; lastError mapping; correlationId/validation before `try`; pipeline clean-up; DesignerBridge rewritten for `com.webmethods.sdev` nodes; Navigator popup; Refresh command; fixed default profile id.

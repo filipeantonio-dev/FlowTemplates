@@ -6,8 +6,8 @@
 
 | Component | Status |
 |---|---|
-| IS package `WfaFlowTemplates` (templates + admin services) | Implemented, unit-tested – **pending validation on a real IS** (spike) |
-| Designer plug-in `io.github.filipeantonio.wfa.flowtemplates` | Implemented, core unit-tested – **pending validation in Designer** (spike) |
+| IS package `WfaFlowTemplates` (templates + admin services) | Implemented and **validated on IS 12.1**; 10.15 pending |
+| Designer plug-in `io.github.filipeantonio.wfa.flowtemplates` | Implemented and **validated end-to-end on Designer 12.1** (remote mode); 10.15 and LSD pending |
 | Phase 0 spike tools (`spike/`) | Ready to run |
 
 ---
@@ -141,7 +141,7 @@ Every creation is logged: `[WfaFlowTemplates] <user> created <package>/<service>
 
 **Local Service Development.** When the selected package/folder is part of a workspace project (a directory with `manifest.v3` and `ns/`), the new service is written **into the workspace** (and therefore into Git), not onto a server: the plug-in reads the template with `getTemplateSource` and applies the same transformation as the server. Commit it with your changes.
 
-**After creation (remote mode)** the plug-in tries to refresh the Navigator; opening the new service in the editor automatically depends on Designer internals and is enabled once validated (spike item 3). Until then, open it from the Navigator.
+**After creation (remote mode)** the plug-in runs the Navigator's Refresh on the package/folder you right-clicked and selects the new service; double-click it to open it in the Flow editor.
 
 **Installing the server package from Designer.** Not automated on purpose: the IS has no supported service to upload a package over HTTP, and a Designer button that installs packages (which change ACLs) would be a governance risk. Use *Save package ZIP…* and *Install Inbound Releases*.
 
@@ -151,7 +151,7 @@ Every creation is logged: `[WfaFlowTemplates] <user> created <package>/<service>
 
 | Integration Server | Designer | Result | Date |
 |---|---|---|---|
-| | | | |
+| 12.1.0.0 (build 938) | 12.1 (Eclipse 4.39) | ✅ package, governance, admin services, 4 templates, create from Designer menu | 2026-12-06 |
 
 Only versions listed here have been validated. Target: IS/Designer 10.15 and later.
 

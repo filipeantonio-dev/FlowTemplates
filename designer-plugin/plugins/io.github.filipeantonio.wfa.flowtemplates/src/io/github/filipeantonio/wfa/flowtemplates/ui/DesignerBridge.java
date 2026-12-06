@@ -10,6 +10,7 @@ import org.eclipse.ui.IViewPart;
 import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PlatformUI;
+import org.eclipse.ui.handlers.IHandlerService;
 
 import io.github.filipeantonio.wfa.flowtemplates.Activator;
 
@@ -93,13 +94,34 @@ public final class DesignerBridge {
 
     // ------------------------------------------------------- refresh / show
 
+    /** Navigator "Refresh" (F5) command; reloads the children of the selected node. Confirmed on 12.1. */
+    static final String REFRESH_COMMAND = "org.eclipse.ui.file.refresh";
+
     /**
      * Refreshes the node the user right-clicked (package or folder) so the new service shows up.
-     * Call on the UI thread. Returns false if it could not.
+     * Uses the Navigator's own Refresh command on that node (the same as F5); falls back to the
+     * node's refreshNode(), which updates the node but not always its children. Call on the UI thread.
      */
     public static boolean refresh(Object node) {
         if (node == null) {
             return false;
+        }
+        try {
+            IWorkbenchWindow w = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
+            IWorkbenchPage page = w == null ? null : w.getActivePage();
+            IViewPart view = page == null ? null : page.findView(NAVIGATOR_VIEW_ID);
+            Object viewer = view == null ? null : call(view, VIEWER);
+            if (view != null && viewer instanceof StructuredViewer) {
+                page.activate(view);
+                ((StructuredViewer) viewer).setSelection(new StructuredSelection(node), true);
+                IHandlerService hs = view.getSite().getService(IHandlerService.class);
+                if (hs != null) {
+                    hs.executeCommand(REFRESH_COMMAND, null);
+                    return true;
+                }
+            }
+        } catch (Throwable t) {
+            Activator.warn("Navigator Refresh command failed; falling back to refreshNode()", t);
         }
         try {
             Method m = node.getClass().getMethod(REFRESH[0]);
